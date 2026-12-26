@@ -207,9 +207,9 @@ async fn verify_tfa(State(state): State<AppState>, session: Option<Extension<Ses
     }
 }
 
-async fn logout(State(state): State<AppState>, request: Request) -> Result<Json<MessageResponse>, (StatusCode, Json<ApiError>)> {
+async fn logout(State(state): State<AppState>, request: Request) -> Result<(StatusCode, [(axum::http::HeaderName, HeaderValue); 1], Json<MessageResponse>), (StatusCode, Json<ApiError>)> {
     if let Ok(id) = session_id(&request) { state.sessions.lock().await.remove(id); }
-    Ok(Json(MessageResponse { message: "已退出".to_string() }))
+    Ok((StatusCode::OK, [(SET_COOKIE, expired_cookie())], Json(MessageResponse { message: "已退出".to_string() })))
 }
 
 #[axum::debug_handler]
@@ -269,6 +269,10 @@ fn api_error(status: StatusCode, message: &str) -> (StatusCode, Json<ApiError>) 
 fn cookie_value(session_id: &str) -> HeaderValue {
     let secure = if std::env::var("HNU_COOKIE_SECURE").ok().as_deref() == Some("1") { "; Secure" } else { "" };
     HeaderValue::from_str(&format!("{SESSION_COOKIE}={session_id}; Path=/; HttpOnly; SameSite=Lax; Max-Age={}{}", SESSION_TTL.as_secs(), secure)).expect("valid cookie")
+}
+
+fn expired_cookie() -> HeaderValue {
+    HeaderValue::from_static("hnu_simulator_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0")
 }
 
 fn mask_phone(phone: &str) -> String {
