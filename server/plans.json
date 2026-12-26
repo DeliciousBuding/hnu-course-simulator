@@ -1,0 +1,21 @@
+{
+  "plans": [
+    {
+      "version": "2024",
+      "majorCodes": ["0803"],
+      "majorNames": ["计算机科学与技术"],
+      "requiredCredits": 161,
+      "categories": [
+        {"name": "通识必修", "required": 34},
+        {"name": "通识选修", "required": 10},
+        {"name": "专业基础", "required": 24},
+        {"name": "专业核心", "required": 40},
+        {"name": "其他实践", "required": 24},
+        {"name": "专业选修", "required": 8},
+        {"name": "跨专业选修", "required": 2},
+        {"name": "创新创业", "required": 2}
+      ],
+      "source": "https://csee.hnu.edu.cn/info/1849/14146.htm"
+    }
+  ]
+}

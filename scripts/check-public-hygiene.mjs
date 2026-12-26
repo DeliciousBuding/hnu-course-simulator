@@ -24,7 +24,7 @@ const RULES = [
 ];
 
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
-const IGNORE_DIRS = new Set(['node_modules', '.git', 'data', '.local', 'test-results', 'playwright-report']);
+const IGNORE_DIRS = new Set(['node_modules', '.git', 'data', '.local', 'target', 'test-results', 'playwright-report']);
 
 function loadNeedles(relPath) {
   const full = path.join(process.env.HNU_CHECK_DIR || path.join(ROOT, 'data'), path.basename(relPath));
@@ -38,7 +38,7 @@ function loadNeedles(relPath) {
 
 function walk(dir, acc = []) {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (dir === ROOT && IGNORE_DIRS.has(ent.name)) continue;
+    if (IGNORE_DIRS.has(ent.name)) continue;
     const full = path.join(dir, ent.name);
     if (ent.isDirectory()) walk(full, acc);
     else acc.push(full);
