@@ -224,14 +224,23 @@ async fn student_data(State(state): State<AppState>, session: Option<Extension<S
     let xq = term.xq.unwrap_or_else(current_semester);
     let hdjw = HdjwToken::acquire_by_cas_login(&cas).await.map_err(|error| api_error(StatusCode::BAD_GATEWAY, &error.to_string()))?;
     let xgxt = XgxtToken::acquire_by_cas_login(&cas).await.map_err(|error| api_error(StatusCode::BAD_GATEWAY, &error.to_string()))?;
-    let (personal, grades, table) = tokio::join!(
+    let (personal, table) = tokio::join!(
         xgxt::get_person_info(&xgxt),
-        hdjw::get_grade(&hdjw, xn, xq),
         hdjw::get_class_table(&hdjw, xn, xq),
     );
     let personal = personal.map_err(|error| api_error(StatusCode::BAD_GATEWAY, &error.to_string()))?;
-    let grades = grades.map_err(|error| api_error(StatusCode::BAD_GATEWAY, &error.to_string()))?;
     let table = table.map_err(|error| api_error(StatusCode::BAD_GATEWAY, &error.to_string()))?;
+    let first_year = personal.enter_year.min(xn);
+    let mut grades = Vec::new();
+    for year in first_year..=xn {
+        for semester in 1_u8..=2_u8 {
+            if year == xn && semester > xq { continue; }
+            let mut semester_grades = hdjw::get_grade(&hdjw, year, semester)
+                .await
+                .map_err(|error| api_error(StatusCode::BAD_GATEWAY, &error.to_string()))?;
+            grades.append(&mut semester_grades);
+        }
+    }
     let plan = find_plan(&personal.major, &personal.class);
     Ok(Json(StudentData { student_id, personal_info: serde_json::to_value(personal).unwrap_or_default(), grades: serde_json::to_value(grades).unwrap_or_default(), class_table: serde_json::to_value(table).unwrap_or_default(), plan }))
 }
