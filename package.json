@@ -1,0 +1,29 @@
+{
+  "name": "hnu-course-simulator",
+  "version": "1.0.0",
+  "description": "HNU 选课模拟器，支持本地课表和离线单文件",
+  "type": "module",
+  "scripts": {
+    "preview": "node scripts/preview-site.mjs",
+    "test": "node --test tests/build.test.mjs",
+    "build": "node scripts/build-standalone.mjs",
+    "build:standalone": "node scripts/build-standalone.mjs",
+    "check:public": "node scripts/check-public-hygiene.mjs",
+    "check": "pnpm test && pnpm build && pnpm run check:public",
+    "test:e2e": "playwright test"
+  },
+  "keywords": [
+    "hnu",
+    "jsxsd",
+    "course-simulator"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@playwright/test": "^1.62.1"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@10.32.1"
+}

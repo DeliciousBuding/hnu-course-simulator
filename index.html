@@ -1,0 +1,1084 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="demo-term" content="2026-2027-2">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>HNU 选课模拟器</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--blue:#3f7adb;--ink:#28374f;--dim:#657389;--line:#e1e7ef;--bg:#f2f5fa;--red:#cf4242;--orange:#aa5a08;color:var(--ink);background:var(--bg);font:14px/1.55 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}
+body,h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+button,input,select,textarea,a.control{font:inherit;color:inherit;min-width:0}
+button,select,a.control{cursor:pointer}
+button,input,select,a.control,textarea{background:white;border:1px solid #d4dce8;border-radius:4px;padding:5px 11px;line-height:20px}
+button,select,a.control{white-space:nowrap}
+button:hover:not(:disabled),a.control:hover{border-color:var(--blue);color:var(--blue);background:#f3f7ff}
+button:disabled,select:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid #e5a234;outline-offset:2px}
+button.primary,a.primary{background:var(--blue);color:white;border-color:var(--blue)}
+button.primary:hover:not(:disabled){background:#3067bf;color:white}
+button.danger{color:var(--red);border-color:#efb5b5}
+button.danger:hover:not(:disabled){color:white;background:var(--red);border-color:var(--red)}
+a.control{text-decoration:none}
+label,.row,.toolbar,.tools,.split,.section-title,nav,header,.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.split,header,.section-title{justify-content:space-between}
+header{background:var(--blue);color:white;padding:12px 18px;min-height:56px}
+header h1{font-size:18px;display:flex;align-items:center;gap:11px;letter-spacing:.2px}
+header button,header a.control,header select{background:#ffffff17;color:#fff;border-color:#ffffff65;font-size:13px}
+header option{color:var(--ink);background:white}
+header .pill{color:#dcebff;background:#2c63b9}
+.pill,.tag{border-radius:4px;padding:4px 9px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:13px}
+.tag{color:#2d6cc4;background:#eaf2ff}
+.warn{color:var(--orange);background:#fff2dd}
+.muted,small{color:var(--dim)}
+small{font-size:12px}
+.card{background:white;border:1px solid #e4eaf2;box-shadow:0 1px 4px #193c7510;border-radius:7px;min-width:0;overflow:hidden}
+.section-title{min-height:46px;padding:9px 14px;border-bottom:1px solid var(--line);gap:12px}
+h2{font-size:16px;display:flex;align-items:center;gap:8px}
+h2:before{content:"";background:var(--blue);height:16px;width:4px;border-radius:1px}
+h3{font-size:15px}
+#entry{max-width:1200px;margin:36px auto;padding:0 18px}
+#entry .toolbar{padding:16px 18px;gap:12px}
+#entry .scroll{margin:0 18px}
+#entry td{padding:16px 12px}
+#entry .actions{padding:12px 18px 18px}
+#entry .intro{margin-bottom:17px}
+#entry h1{font-size:23px}
+#entry p{margin-top:6px}
+#entry .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:15px 0}
+#entry .modes button{text-align:left;white-space:normal;padding:15px 16px;border:1px solid #dae2ef;border-radius:7px}
+#entry .modes strong{display:flex;gap:7px;align-items:center;font-size:15px;margin-bottom:9px}
+#entry .modes strong:before{content:"";border-radius:50%;border:1px solid #b4c0d3;background:white;width:12px;height:12px;box-shadow:inset 0 0 0 3px white}
+#entry .modes button[aria-pressed=true]{border-color:var(--blue);background:#f5f9ff;color:#295faa}
+#entry .modes button[aria-pressed=true] strong:before{background:var(--blue);border-color:var(--blue)}
+#entry .modes span:not(.warn){color:var(--dim);font-size:13px;line-height:1.7}
+#entry .hint{padding:10px 14px;background:#e8effb;color:#415e8c;border-radius:5px;font-size:13px}
+#entry .bottom{margin-top:16px}
+#workspace{padding:10px 12px;display:grid;gap:10px;grid-template-rows:auto minmax(340px,1fr) minmax(240px,36%);height:calc(100dvh - 56px);min-height:704px}
+#workspace.expanded{grid-template-rows:auto minmax(340px,1fr)}
+.expanded #overview{display:none}
+.tools{padding:7px 12px;gap:9px;font-size:13px}
+#limit{width:72px}
+.tools .actions{margin-left:auto}
+#countdown{background:#fff1da;color:var(--orange)}
+#catalog-card,#overview section{display:flex;flex-direction:column;min-height:0}
+nav{flex-wrap:nowrap;overflow-x:auto;gap:0;margin-right:auto}
+nav button{height:43px;padding:0 14px;border:0;border-right:1px solid #edf0f5;border-radius:0;color:#5c697e}
+nav button[aria-selected=true]{box-shadow:inset 0 -3px var(--blue);background:#f5f9ff;color:#316bc7;font-weight:600}
+.tabbar{border-bottom:1px solid var(--line);gap:0}
+.tabbar .actions{padding:5px 12px}
+#filters{padding:9px 13px;display:grid;gap:7px;font-size:13px}
+#filters .row{gap:8px 14px}
+#filters input[type=text]{width:148px}
+input[type=checkbox]{margin:0;width:15px;height:15px;accent-color:var(--blue)}
+.scroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#tableDivWarp{margin:0 13px;flex:1;border:1px solid var(--line);border-radius:4px}
+#overview .scroll{flex:1}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px;text-align:left}
+th,td{border-right:1px solid #e6ebf2;border-bottom:1px solid #e6ebf2;padding:7px 10px;white-space:nowrap;line-height:21px}
+th{position:sticky;top:0;z-index:2;background:#f5f7fa;color:#364359;font-weight:600}
+td{color:#495b74;background:white}
+tr:nth-child(even) td{background:#fafbfd}
+tr:hover td{background:#f0f6ff}
+th:last-child,td:last-child{border-right:none}
+.pin th:last-child,.pin td:last-child:not(.empty){position:sticky;right:0;box-shadow:-3px 0 6px #1c3e7110;text-align:center}
+.pin th:last-child{z-index:3}
+.pin button{padding:2px 10px;font-size:13px}
+td.multiline{white-space:pre-line;min-width:140px}
+td.clamp{max-width:185px;overflow:hidden;text-overflow:ellipsis}
+td.conflict{color:var(--red)}
+.empty{text-align:center!important;color:var(--dim);padding:24px}
+.pager{padding:9px 13px;gap:8px;font-size:13px}
+.pager button,.pager input,.pager select,.tabbar .actions button,.tools button,.tools input,.tools select,#filters button,#filters select,#filters input[type=text]{padding:4px 9px;font-size:13px}
+.pager .actions{gap:5px}
+#pageNumber{width:54px}
+#overview{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-height:0}
+#overview section{min-width:0}
+#overview .section-title{font-size:13px;padding:7px 12px}
+#grid{table-layout:fixed;text-align:center;min-width:500px}
+#grid td,#grid th{padding:4px;font-size:12px;min-height:35px;white-space:normal;line-height:1.4}
+#grid td:first-child,#grid th:first-child{background:#f6f8fc;width:70px}
+.block{border-radius:3px;background:#e9f1ff;color:#265ea6;padding:5px 3px;margin:1px;overflow-wrap:anywhere}
+.block.alt{background:#e4f7f0;color:#24785a}
+#message{position:fixed;z-index:15;left:50%;top:72px;transform:translateX(-50%);background:white;box-shadow:0 6px 25px #162d542b;border-radius:5px;padding:12px 22px;border-left:4px solid var(--blue);max-width:92vw}
+#message.error{border-color:var(--red);color:#ac3030}
+#message.success{border-color:#249576;color:#167056}
+dialog{border:none;border-radius:8px;padding:0;width:min(540px,94vw);max-height:88dvh;color:var(--ink);box-shadow:0 12px 45px #08173940}
+dialog::backdrop{background:#11223859}
+dialog .content{padding:16px 20px;display:grid;gap:12px}
+dialog footer{border-top:1px solid var(--line);padding:12px 20px;display:flex;justify-content:flex-end;gap:10px}
+dialog p{line-height:1.8}
+dialog textarea{width:100%;min-height:118px;resize:vertical}
+dialog button.close{border:0;color:var(--dim);padding:2px 6px;font-size:20px}
+#preview{white-space:pre-line;max-height:150px;overflow:auto}
+#preview.error{color:var(--red)}
+#records{margin:0;max-height:50vh;overflow:auto;padding:0;list-style:none}
+#records li{padding:9px 0;border-bottom:1px solid var(--line)}
+#records time{margin-right:10px;font-size:12px;color:var(--dim)}
+.spin{width:13px;height:13px;border-radius:50%;display:inline-block;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;margin-right:5px;animation:turn .8s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+@media(max-width:1240px){
+  header{padding:9px 12px}
+  header h1{font-size:16px}
+  nav button{padding-inline:10px}
+  .tools .actions{gap:5px}
+  #workspace{height:auto;grid-template-rows:auto minmax(420px,51vh) minmax(300px,36vh)}
+  #workspace.expanded{grid-template-rows:auto minmax(510px,80vh)}
+}
+@media(max-width:850px){
+  #entry{margin:16px auto;padding:0 10px}
+  #entry .modes{grid-template-columns:1fr;gap:7px}
+  #entry .modes button{padding:10px 12px}
+  #entry .modes strong{margin-bottom:2px}
+  #workspace{padding:6px;gap:7px;grid-template-rows:auto minmax(590px,74vh) auto}
+  #overview{grid-template-columns:1fr}
+  #overview section{height:320px}
+  .tools .actions{margin-left:0}
+  #filters .row{gap:6px}
+  #filters input[type=text]{width:125px}
+  #filters{padding-inline:9px}
+  #tableDivWarp{margin-inline:8px}
+  #entry .scroll{margin-inline:10px}
+  #entry table,#entry tbody,#entry tr,#entry td{display:block;border:none;text-align:left;padding:4px 0;white-space:normal}
+  #entry thead{display:none}
+  #entry td:last-child button{width:100%;margin-top:6px}
+  #entry .toolbar{padding:10px}
+  #entry .actions{padding:10px}
+  #entry td{padding:4px 0}
+}
+@media(max-width:560px){
+  #workspace{grid-template-rows:auto minmax(725px,88vh) auto}
+  #workspace.expanded{grid-template-rows:auto minmax(770px,92vh)}
+  .pager{padding:7px}
+  .pager .actions{gap:4px}
+  #filters .row{gap:6px 9px}
+  header .actions{gap:5px}
+  .tabbar .actions{width:100%;justify-content:flex-end}
+}
+</style>
+</head>
+
+<body>
+<header>
+  <h1><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v5m10-5v5M3 10h18M8 15l3 3 5-5"/></svg><span id="heading">湖南大学模拟选课中心</span></h1>
+  <div class="actions">
+    <span class="pill" id="meta-info"></span>
+    <button data-action="import">导入已选课</button>
+    <button data-action="export">导出已选</button>
+    <button data-action="log">演练记录</button>
+    <a id="download" class="control">下载单文件</a>
+  </div>
+</header>
+<main id="entry">
+  <div class="split intro">
+    <div><h1>选课轮次</h1><p class="muted">选择本次演练的场景，再进入选课。练习记录只保存在当前浏览器。</p></div>
+    <span class="tag" id="entry-selected"></span>
+  </div>
+  <section class="modes" aria-label="演练场景">
+    <button data-mode="normal"><strong>正常选课</strong><span>熟悉查询、选课、退选和课表核对流程。</span></button>
+    <button data-mode="rush"><strong>热门抢课</strong><span>大部分课程已满，余量不定时变化，练习捡漏。</span></button>
+    <button data-mode="super"><strong>超级模拟 <span class="tag warn">高峰体验</span></strong><span>随机遇到卡顿、无响应、丢包，甚至选上却没收到回执。</span></button>
+  </section>
+  <section class="card">
+    <div class="section-title"><h2>可选轮次</h2><span class="muted">共 1 个轮次</span></div>
+    <div class="toolbar">
+      <label>演练模式<select id="entry-mode"></select></label>
+      <label>学分上限<input type="number" id="entry-limit" value="26.5" min="6" max="40" step="0.5" style="width:80px"></label>
+      <label><input type="checkbox" id="lock-entry">进入后倒计时 10 秒</label>
+    </div>
+    <div class="scroll">
+      <table><thead><tr><th>学年学期</th><th>选课名称</th><th>选课时间</th><th>操作</th></tr></thead>
+        <tbody><tr><td id="term"></td><td id="batch-title"></td><td title="模拟练习 · 全天开放">模拟练习 · 全天开放</td><td><button id="enter" class="primary">进入选课</button></td></tr></tbody>
+      </table>
+    </div>
+    <div class="actions">
+      <button data-action="preset">预置 5 门课</button>
+      <button data-action="rules">选课规则</button>
+      <button data-action="reset" class="danger">清空练习</button>
+    </div>
+  </section>
+  <p class="hint" id="mode-help"></p>
+  <div class="split bottom"><small id="source-note"></small><small>非官方练习工具 · 不连接教务系统</small></div>
+</main>
+
+<main id="workspace" hidden>
+  <div class="tools card">
+    <label>场景<select id="scenario-select"></select></label>
+    <label>学分上限<input type="number" id="limit" min="6" max="40" step="0.5"></label>
+    <button data-action="countdown">10s 倒计时</button>
+    <span id="countdown" class="pill" hidden></span>
+    <span class="tag" id="stats"></span>
+    <div class="actions">
+      <button data-action="preset">预置 5 门课</button>
+      <button data-action="refresh" class="primary" id="refresh">刷新结果</button>
+      <button data-action="reset" class="danger">清空</button>
+    </div>
+  </div>
+  <section class="card" id="catalog-card">
+    <div class="split tabbar">
+      <nav id="tabs" aria-label="选课分类"></nav>
+      <div class="actions">
+        <button id="full-screen">全屏显示</button>
+        <button data-action="back">切换选课轮次</button>
+        <button data-action="back" class="danger">安全退出选课</button>
+      </div>
+    </div>
+    <form id="filters">
+      <div class="row">
+        <label id="gg-type" hidden>通选课类别<select disabled><option>全部（未细分）</option></select></label>
+        <label>课程(编号/名称)<input name="kcxx" type="text" autocomplete="off"></label>
+        <label>上课教师<input name="skls" type="text" autocomplete="off"></label>
+        <label>星期<select name="skxq"><option value="">请选择</option></select></label>
+        <div class="row"><label>节次<select name="skjc"><option value="">请选择</option></select></label><label>至<select name="endJc"><option value="">请选择</option></select></label></div>
+        <div class="actions"><button class="primary" type="submit">查询</button><button type="reset">重置</button></div>
+      </div>
+      <div class="split">
+        <div class="row">
+          <label><input name="sfym" type="checkbox" value="true">过滤已满课程</label>
+          <label><input name="sfct" type="checkbox" value="true" checked>过滤冲突课程</label>
+          <label class="muted"><input type="checkbox" disabled>过滤限选课程（无资格数据）</label>
+        </div>
+        <button type="button" data-action="rules">选课规则</button>
+      </div>
+    </form>
+    <div id="tableDivWarp" class="scroll">
+      <table class="pin" id="dataView">
+        <thead><tr><th>通知单编号</th><th>课程编号</th><th>课程名称</th><th>上课班级</th><th>课程备注</th><th>学分</th><th>上课教师</th><th>上课时间</th><th>上课地点</th><th>上课校区</th><th>剩余容量</th><th>时间冲突</th><th>操作</th></tr></thead>
+        <tbody id="candidates"></tbody>
+      </table>
+    </div>
+    <div class="pager split">
+      <div class="actions">
+        <button id="expand">展开</button><span id="count"></span>
+        <select id="size" aria-label="每页条数"><option value="100">共100条/页</option><option value="50">共50条/页</option><option value="20">共20条/页</option><option value="10">共10条/页</option></select>
+      </div>
+      <div class="actions"><button id="prev">上一页</button><span id="pages"></span><button id="next">下一页</button><label>前往<input type="number" id="pageNumber" min="1">页</label></div>
+    </div>
+  </section>
+  <div id="overview">
+    <section class="card">
+      <div class="section-title"><h2>选课结果</h2><span id="total"></span></div>
+      <div class="scroll"><table class="pin"><thead><tr><th>课程编号</th><th>课程名称</th><th>学分</th><th>上课教师</th><th>上课时间</th><th>上课校区</th><th>操作</th></tr></thead><tbody id="enrolled"></tbody></table></div>
+    </section>
+    <section class="card">
+      <div class="section-title"><h2>课表信息</h2><span class="muted">蓝色为主修，绿色为其他课程</span></div>
+      <div class="scroll"><table id="grid"><thead><tr><th>节次</th><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th><th>星期五</th><th>星期六</th><th>星期日</th></tr></thead><tbody id="schedule"></tbody></table></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="import">
+  <div class="section-title"><h2>导入已有课程</h2><button class="close" aria-label="关闭" data-action="close">×</button></div>
+  <div class="content">
+    <p>每行粘贴一个通知单号，或从 Excel 复制带表头的已选课表。也可以读取 CSV、TXT 或本站导出的已选 JSON。</p>
+    <small>清单外的课程请提供课程编码、课程名称、学分和上课时间。时间可留空，待定课程只计学分。</small>
+    <input id="import-file" type="file" accept=".csv,.txt,.tsv,.json" aria-label="读取已选文件">
+    <textarea id="import-text" spellcheck="false" placeholder="课程编码,课程名称,学分,上课时间&#10;MY101,已有课程,2,1-16周 星期二 3-4"></textarea>
+    <div class="actions"><button id="fill-example">填入示例</button><button id="inspect">检查并预览</button></div>
+    <div id="preview" role="status"></div>
+    <small>只追加新记录。相同通知单号会去重，导入的时间和学分将参与后续选课检查。</small>
+  </div>
+  <footer><button data-action="close">取消</button><button class="primary" id="apply" disabled>合并已选</button></footer>
+</dialog>
+<dialog id="log">
+  <div class="section-title"><h2>演练记录</h2><button class="close" aria-label="关闭" data-action="close">×</button></div>
+  <div class="content"><small>复盘可查看本轮最近 50 次操作的实际结果。回执丢失时，请用“刷新结果”同步课表。</small><ol id="records"></ol></div>
+  <footer><button data-action="close">关闭</button></footer>
+</dialog>
+<dialog id="rules">
+  <div class="section-title"><h2>模拟选课规则</h2><button class="close" aria-label="关闭" data-action="close">×</button></div>
+  <div class="content">
+    <p>课程余量和系统故障均为本地模拟。正常模式按余量、时间冲突和学分上限判断，拆分授课的同一课程编码按最高学分计一次。</p>
+    <p>星期、节次和教学周同时重叠才算时间冲突。尚未公布的时段无法判定，请自行核对。通选细分和个人限选资格不在清单内。</p>
+    <p>超级模拟会随机出现高峰卡顿、点击无响应、排队失败、请求丢包或回执丢失。没看到成功提示时，先刷新结果核对。演练记录可查看实际发生了什么。</p>
+    <p>预置会替换已选表。清空会结束倒计时并删除当前练习记录。无痕模式或禁用本地存储可能导致记录无法保留。</p>
+  </div>
+  <footer><button data-action="close" class="primary">知道了</button></footer>
+</dialog>
+<dialog id="confirm">
+  <div class="section-title"><h2 id="confirm-title">操作确认</h2></div>
+  <div class="content"><p id="confirm-detail"></p></div>
+  <footer><button data-action="close">取消</button><button id="confirm-ok" class="primary">确定</button></footer>
+</dialog>
+<div id="message" role="status" hidden></div>
+<script id="catalog" type="application/json">null</script>
+<script>
+'use strict';
+
+const $ = id => document.getElementById(id);
+const labels = ['主修选课','四史、创新创业、二外选课','通识选修课','方案外选课','重修选课','辅修选课'];
+const DAY_CN = ['','星期一','星期二','星期三','星期四','星期五','星期六','星期日'];
+const modes = {
+  normal: ['正常选课', '按余量、上课时间和学分上限判断。可以先导入已有课程，也可以空课表开始。'],
+  rush: ['热门抢课', '余量大幅减少，每隔一段时间会出现新名额，点击查询更新列表。'],
+  super: ['超级模拟', '每次选课随机遇到卡顿、丢包、无响应或正常返回。结果不明确时先核对已选课表。'],
+  slow: ['高峰卡顿', '选课请求延迟 1.5 秒处理，按钮会显示加载状态。'],
+  silent: ['点击无响应', '点击没有任何反馈，也不会新增课程。演练记录里可以检查点击是否发生。'],
+  reject: ['排队后失败', '转圈等待后，系统会提示本次选课失败，不会占用名额。'],
+  lost: ['请求丢包', '请求在送达之前丢失，等待超时后需要核对结果。'],
+  receipt: ['回执丢失', '请求正常处理，但页面收不到回执。刷新结果才会显示实际选课情况。'],
+  conflict: ['时间冲突演练', '各分类预设一门时间冲突课程，使用“过滤冲突课程”可将其隐藏。'],
+  'credit-cap': ['学分上限演练', '模拟已达到学分上限，新选课程会被拒绝。']
+};
+const embedded = JSON.parse($('catalog').textContent);
+const term = embedded?.term || document.querySelector('meta[name="demo-term"]').content;
+const title = term.slice(0,9) + '学年' + ({1:'秋季',2:'春季',3:'夏季'}[term.split('-')[2]] || '') + '学期本科生分批次选课';
+
+function demoCatalog() {
+  const names = ['城市设计','高等数学','C++程序设计语言','大学物理','机器学习','离散数学','概率论','基础写作','材料力学','数字逻辑','生物学导论','经济学原理','数据结构','数值分析','大学英语','羽毛球','环境保护概论','音乐鉴赏','科技史','人工智能导论','工程制图','设计基础','创业实践','社会调查'];
+  const rows = [];
+  for (let n = 0; n < 192; n++) {
+    const group = n < 120 ? 0 : n < 136 ? 1 : n < 168 ? 2 : 3;
+    const code = 'DEMO' + String(101 + n).padStart(3,'0');
+    const name = n === 2 ? names[2] : names[n % names.length === 2 ? 4 : n % names.length];
+    const day = (n * 3) % 7 + 1;
+    const start = (n % 5) * 2 + 1;
+    const weeks = Array.from({length:16},(_,i) => i + 1);
+    const slots = [start,start+1].map(period => ({day,period,weeks}));
+    if (!n) slots.push(...[5,6].map(period => ({day:3,period,weeks})));
+    rows.push({ id:code + '-01', code, name, tab:labels[group], category:group ? '选修' : '专业核心',
+      teacher:'示例教师' + (n % 16 + 1), credit:n < 2 ? 5 : 2 + n % 3, slots,
+      place:n ? '示例楼 ' + (101 + n % 20) : '', campus:n ? ['南校区','财院校区','科创港校区'][n % 3] : '',
+      openClass:'示例教学班 ' + (n+1), note:'', noticeType:'普通' });
+  }
+  return rows;
+}
+const courses = embedded?.courses || demoCatalog();
+const byId = new Map(courses.map(c => [c.id,c]));
+const storageKey = 'hnu-simulator:v1:' + term + ':' + (embedded ? hash32(JSON.stringify(courses)) : 'demo');
+const defaults = () => ({ enrolled:[], extras:[], remaining:{}, scenario:'normal', maxCredits:26.5, countdownEndsAt:0, records:[] });
+let state = defaults();
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey));
+  if (saved && Array.isArray(saved.enrolled) && Array.isArray(saved.extras)) state = {...state,...saved};
+} catch {}
+function findCourse(id) { return byId.get(id) || state.extras.find(c => c.id === id); }
+state.enrolled = state.enrolled.filter(id => findCourse(id));
+function save() {
+  try { localStorage.setItem(storageKey,JSON.stringify(unconfirmed || state)); }
+  catch { $('source-note').textContent = '浏览器存储不可用，本次练习不会持久保存。'; }
+}
+function record(text) {
+  state.records.unshift({at: Date.now(),text});
+  state.records.length = Math.min(state.records.length,50);
+  save();
+}
+let messageTimer;
+function notify(text,type='') {
+  clearTimeout(messageTimer);
+  $('message').hidden = false;
+  $('message').className = type;
+  $('message').textContent = text;
+  messageTimer = setTimeout(() => { $('message').hidden = true; }, type === 'error' ? 4200 : 2400);
+}
+function confirmAction(title,detail,action) {
+  $('confirm-title').textContent = title;
+  $('confirm-detail').textContent = detail;
+  $('confirm-ok').onclick = () => { $('confirm').close(); action(); };
+  $('confirm').showModal();
+}
+function element(tag, text, cls='') {
+  const el = document.createElement(tag);
+  if (text != null) el.textContent = String(text);
+  if (cls) el.className = cls;
+  return el;
+}
+function cell(row, value, cls='') {
+  const el = element('td',value,cls);
+  if (cls==='clamp') el.title = el.textContent;
+  row.append(el);
+  return el;
+}
+function action(row,label,cls,onclick) {
+  const b = element('button',label,cls);
+  b.onclick = onclick;
+  cell(row).append(b);
+  return b;
+}
+const practiceConflicts = new Set(labels.map(label => coursesInTab(label).find(c => c.slots.length && hash32(c.id)%100>=18)?.id));
+
+function hash32(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i += 1) {
+    h = Math.imul(h ^ str.charCodeAt(i), 0x01000193) >>> 0;
+  }
+  return h;
+}
+
+function seedRemaining(course) {
+  const h = hash32(course.id) % 100;
+  if (state.scenario === 'rush') {
+    if (h < 72) return 0;
+    if (h < 94) return (h % 3) + 1;
+    return (h % 8) + 4;
+  }
+  if (h < 18) return 0;
+  if (h < 34) return (h % 3) + 1;
+  return (h % 35) + 4;
+}
+
+function remainOf(course) {
+  if (Object.prototype.hasOwnProperty.call(state.remaining, course.id)) {
+    return state.remaining[course.id];
+  }
+  return seedRemaining(course);
+}
+
+function creditTotal(ids = state.enrolled) {
+  const byCode = new Map();
+  for (const id of ids) {
+    const c = findCourse(id);
+    if (!c) continue;
+    const code = c.code;
+    byCode.set(code, Math.max(byCode.get(code) ?? 0, Number(c.credit) || 0));
+  }
+  let sum = 0;
+  for (const v of byCode.values()) sum += v;
+  return Math.round(sum * 100) / 100;
+}
+
+function slotsOverlap(a, b) {
+  if (!a || !b || !a.length || !b.length) return false;
+  for (const sa of a) {
+    for (const sb of b) {
+      if (sa.day !== sb.day || sa.period !== sb.period) continue;
+      if (sa.weeks.some((w) => sb.weeks.includes(w))) return true;
+    }
+  }
+  return false;
+}
+
+function conflictName(course) {
+  if (state.scenario === 'conflict' && practiceConflicts.has(course.id) && !state.enrolled.includes(course.id)) {
+    return '演练预留时段';
+  }
+  if (!course.slots || !course.slots.length) return null;
+  for (const id of state.enrolled) {
+    if (id === course.id) continue;
+    const e = findCourse(id);
+    if (e && slotsOverlap(course.slots, e.slots)) return e.name;
+  }
+  return null;
+}
+
+function fmtRuns(nums) {
+  const arr = [...new Set(nums)].sort((a, b) => a - b);
+  const out = [];
+  let i = 0;
+  while (i < arr.length) {
+    let j = i;
+    while (j + 1 < arr.length && arr[j + 1] === arr[j] + 1) j += 1;
+    out.push(arr[i] === arr[j] ? `${arr[i]}` : `${arr[i]}-${arr[j]}`);
+    i = j + 1;
+  }
+  return out.join(',');
+}
+
+function fmtSksj(slots) {
+  if (!slots || !slots.length) return '';
+  const byDay = new Map();
+  for (const s of slots) {
+    if (!byDay.has(s.day)) byDay.set(s.day, []);
+    byDay.get(s.day).push(s);
+  }
+  const segs = [];
+  for (const day of [...byDay.keys()].sort((a, b) => a - b)) {
+    const byWk = new Map();
+    for (const s of byDay.get(day)) {
+      const wk = fmtRuns(s.weeks);
+      if (!byWk.has(wk)) byWk.set(wk, []);
+      byWk.get(wk).push(s.period);
+    }
+    for (const [wk, periods] of byWk) {
+      segs.push(`${wk}周 ${DAY_CN[day] || ''} ${fmtRuns(periods)}`);
+    }
+  }
+  return segs.join('\n');
+}
+
+function coursesInTab(tabLabel) {
+  if (tabLabel === '重修选课') {
+    return courses.filter((c) => c.tab === '主修选课' && c.noticeType !== '体育课');
+  }
+  if (tabLabel === '辅修选课') {
+    return courses.filter((c) => c.category === '专业核心' || c.category === '专业基础');
+  }
+  return courses.filter((c) => c.tab === tabLabel);
+}
+
+function listFor(tab, q) {
+  let items = coursesInTab(tab);
+  const kcxx = (q.get('kcxx') || '').trim().toLowerCase();
+  const skls = (q.get('skls') || '').trim().toLowerCase();
+  const skxq = q.get('skxq') ?? '';
+  const skjc = q.get('skjc') ?? '';
+  const endJc = q.get('endJc') ?? '';
+  const sfym = q.get('sfym') === 'true';
+  const sfct = q.get('sfct') === 'true';
+
+  if (kcxx) {
+    items = items.filter(
+      (c) =>
+        c.code.toLowerCase().includes(kcxx) ||
+        c.name.toLowerCase().includes(kcxx) ||
+        c.id.toLowerCase().includes(kcxx) ||
+        (c.openClass || '').toLowerCase().includes(kcxx),
+    );
+  }
+  if (skls) items = items.filter((c) => (c.teacher || '').toLowerCase().includes(skls));
+  if (skxq || skjc || endJc) {
+    items = items.filter((c) => c.slots.some((s) =>
+      (!skxq || s.day === Number(skxq)) && (!skjc || s.period >= Number(skjc)) && (!endJc || s.period <= Number(endJc))
+    ));
+  }
+  if (sfym) items = items.filter((c) => remainOf(c) > 0);
+  const conflictMode = state.scenario === 'conflict';
+  if (sfct) items = items.filter((c) => !conflictName(c));
+  if (conflictMode && !sfct) {
+    const conflicts = [], rest = [];
+    for (const item of items) (conflictName(item) ? conflicts : rest).push(item);
+    return conflicts.concat(rest);
+  }
+  return items;
+}
+
+
+
+
+let tab = labels[0], page = 1, query = new URLSearchParams();
+let inFlight = null, unconfirmed = false;
+function stats() {
+  const summary = '已选 ' + state.enrolled.length + ' 门 · ' + creditTotal() + ' 学分';
+  $('stats').textContent = $('entry-selected').textContent = summary;
+  $('total').textContent = '已选课程（总学分 ' + creditTotal() + '）';
+  $('entry-mode').value = $('scenario-select').value = state.scenario;
+  $('entry-limit').value = $('limit').value = state.maxCredits;
+  $('mode-help').textContent = modes[state.scenario][1];
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed',b.dataset.mode===state.scenario));
+}
+
+function drawCandidates() {
+  const rows = listFor(tab,query);
+  const size = +$('size').value, pages = Math.max(1,Math.ceil(rows.length/size));
+  page = Math.max(1,Math.min(page,pages));
+  $('count').textContent = '共 ' + rows.length.toLocaleString('en-US') + ' 条';
+  $('pages').textContent = page + ' / ' + pages;
+  $('prev').disabled = page===1;
+  $('next').disabled = page===pages;
+  $('pageNumber').max = pages;
+  $('pageNumber').value = page;
+  const fragment = document.createDocumentFragment();
+  for (const c of rows.slice((page-1)*size,page*size)) {
+    const row = element('tr');
+    cell(row,c.id); cell(row,c.code); cell(row,c.name,'clamp'); cell(row,c.openClass,'clamp');
+    cell(row,c.note,'clamp'); cell(row,c.credit); cell(row,c.teacher,'clamp');
+    cell(row,fmtSksj(c.slots)||'待定','multiline'); cell(row,c.place||'待定','clamp'); cell(row,c.campus||'待定');
+    cell(row,remainOf(c));
+    const conflict = conflictName(c);
+    cell(row,conflict ? '与“'+conflict+'”冲突' : '', 'conflict');
+    if (state.enrolled.includes(c.id)) action(row,'退课','danger',() => drop(c));
+    else {
+      const button = action(row,'选课','primary',() => enroll(c));
+      if (inFlight?.id === c.id) {
+        button.disabled = true;
+        button.textContent = '处理中';
+        button.prepend(element('i',null,'spin'));
+      }
+    }
+    fragment.append(row);
+  }
+  if (!rows.length) {
+    const row = element('tr');
+    cell(row,'没有符合条件的课程，请调整筛选条件。','empty').colSpan = 13;
+    fragment.append(row);
+  }
+  $('candidates').replaceChildren(fragment);
+}
+
+function drawResults() {
+  const selected = state.enrolled.map(findCourse);
+  $('enrolled').replaceChildren();
+  for (const c of selected) {
+    const row = element('tr');
+    cell(row,c.code); cell(row,c.name,'clamp'); cell(row,c.credit); cell(row,c.teacher,'clamp');
+    cell(row,fmtSksj(c.slots)||'待定','multiline'); cell(row,c.campus||'待定');
+    action(row,'退选','danger',() => drop(c));
+    $('enrolled').append(row);
+  }
+  if (!selected.length) {
+    const row = element('tr');
+    cell(row,'暂无已选课程','empty').colSpan = 7;
+    $('enrolled').append(row);
+  }
+  $('schedule').replaceChildren();
+  for (const [i,band] of [[1,2],[3,4],[5,6],[7,8],[9,10,11,12]].entries()) {
+    const row = element('tr');
+    cell(row,'第'+'一二三四五'[i]+'大节\n'+band[0]+'–'+band.at(-1),'multiline');
+    for (let day=1;day<=7;day++) {
+      const box = cell(row);
+      for (const c of selected) {
+        if (!c.slots.some(s => s.day===day && band.includes(s.period))) continue;
+        const block = element('div',c.name,c.tab===labels[0]?'block':'block alt');
+        block.title = [c.name,c.teacher,c.place,fmtSksj(c.slots)].filter(Boolean).join('\n');
+        box.append(block);
+      }
+    }
+    $('schedule').append(row);
+  }
+}
+function drawAll() {
+  stats();
+  drawResults();
+  drawCandidates();
+}
+function resetQuery() {
+  searchNumber++;
+  const form = $('filters');
+  form.reset();
+  form.elements.sfct.checked = state.scenario !== 'conflict';
+  query = new URLSearchParams(new FormData(form));
+  page=1;
+  $('tableDivWarp').scrollTo(0,0);
+  drawCandidates();
+}
+function setTab(name) {
+  tab=name;
+  for (const button of $('tabs').children) button.setAttribute('aria-selected',button.textContent===name);
+  $('gg-type').hidden = tab !== labels[2];
+  resetQuery();
+}
+
+function pending() {
+  if (inFlight) { notify('正在等待本次选课结果，请稍候。'); return true; }
+  if (unconfirmed) { notify('上次提交结果未知，请先刷新结果。','error'); return true; }
+  return false;
+}
+function mode(name) {
+  if (pending()) { stats(); return; }
+  if (state.scenario!==name) state.remaining = {};
+  state.scenario=name;
+  save(); stats(); resetQuery();
+}
+function setLimit(input) {
+  const max = Number(input.value);
+  if (!Number.isFinite(max) || max<6 || max>40) {
+    input.value=state.maxCredits;
+    notify('学分上限应在 6 到 40 之间。','error');
+    return;
+  }
+  state.maxCredits=max;
+  save(); stats();
+}
+function decline(c) {
+  if (state.countdownEndsAt>Date.now()) return '选课尚未开始，请等待倒计时结束。';
+  if (state.enrolled.includes(c.id)) return '已选过该课堂。';
+  if (remainOf(c)<=0) return '此课堂选课人数已满。';
+  const conflict = conflictName(c);
+  if (conflict) return '与“'+conflict+'”冲突。';
+  if (state.scenario==='credit-cap' || creditTotal([...state.enrolled,c.id])>state.maxCredits) return '超过当前学分上限。';
+  return '';
+}
+function outcome() {
+  if (state.scenario!=='super') return state.scenario;
+  const r = Math.random();
+  return r<.15?'silent':r<.32?'reject':r<.46?'lost':r<.6?'receipt':r<.86?'slow':'normal';
+}
+async function enroll(c) {
+  if (pending()) return;
+  const fault = state.countdownEndsAt>Date.now() ? 'normal' : outcome();
+  const prefix = c.name+'（'+c.id+'）';
+  if (fault==='silent') {
+    record(prefix+' · 点击无响应，未发出请求');
+    return;
+  }
+  const delay = {slow:1500,reject:2300,lost:3600,receipt:3600}[fault] || 0;
+  if (delay) {
+    const op = {id:c.id};
+    inFlight = op;
+    drawCandidates();
+    await new Promise(resolve => setTimeout(resolve,delay));
+    if (inFlight!==op) return;
+    inFlight=null;
+  }
+  if (fault==='lost') {
+    record(prefix+' · 请求丢失，未选入');
+    unconfirmed=state;
+    drawCandidates();
+    notify('请求超时，选课结果未知，请刷新结果核对。','error');
+    return;
+  }
+  const before = fault==='receipt' ? structuredClone(state) : null;
+  const error = fault==='reject' ? '系统繁忙，排队失败，请稍后重试。' : decline(c);
+  if (!error) {
+    state.remaining[c.id] = remainOf(c)-1;
+    state.enrolled.push(c.id);
+  }
+  record(prefix+' · '+(fault==='receipt'?'回执丢失，':'')+(error || '选课成功'));
+  if (fault==='receipt') {
+    unconfirmed=state;
+    before.records=state.records;
+    state=before;
+    const button = $('candidates').querySelector('button:disabled');
+    if (button) { button.disabled=false; button.textContent='选课'; }
+    notify('请求超时，选课结果未知，请刷新结果核对。','error');
+    return;
+  }
+  drawAll();
+  notify(error ? '选课失败，'+error : '选课成功',error?'error':'success');
+}
+function drop(c) {
+  if (pending()) return;
+  confirmAction('退选确认','确认退选“'+c.name+'”吗？',() => {
+    state.enrolled=state.enrolled.filter(id=>id!==c.id);
+    state.extras=state.extras.filter(item=>item.id!==c.id);
+    if (Object.hasOwn(state.remaining,c.id)) state.remaining[c.id]++;
+    record(c.name+' · 退选成功');
+    drawAll(); notify('退课成功','success');
+  });
+}
+function preset() {
+  if (pending()) return;
+  const apply = () => {
+    const picked = [];
+    for (const c of coursesInTab(labels[0])) {
+      if (!c.slots.length || c.credit<2 || c.credit>4) continue;
+      if (picked.some(one=>one.code===c.code || slotsOverlap(one.slots,c.slots))) continue;
+      picked.push(c);
+      if (picked.length===5) break;
+    }
+    if (!picked.length) { notify('可用课程不足，未替换原课表。','error'); return; }
+    state.enrolled=picked.map(c=>c.id); state.extras=[]; state.remaining={};
+    record('预置 '+picked.length+' 门基础课');
+    drawAll(); notify('已预置 '+picked.length+' 门课程','success');
+  };
+  if (state.enrolled.length) confirmAction('替换已选课程','预置会替换当前课表，是否继续？',apply);
+  else apply();
+}
+function countdown() {
+  state.countdownEndsAt=Date.now()+10000;
+  save(); tick();
+}
+function tick() {
+  const left=state.countdownEndsAt-Date.now();
+  if (left>0) {
+    $('countdown').hidden=false;
+    $('countdown').textContent='倒计时 '+(left/1000).toFixed(1)+'s';
+  } else if (!$('countdown').hidden) {
+    $('countdown').hidden=true;
+    notify('选课通道已开放！','success');
+  }
+}
+function rushTick() {
+  if (state.scenario!=='rush' || inFlight || unconfirmed || $('workspace').hidden) return;
+  for (let i=0;i<6;i++) {
+    const c=courses[Math.floor(Math.random()*courses.length)];
+    if (!c || state.enrolled.includes(c.id)) continue;
+    const n=remainOf(c);
+    state.remaining[c.id] = n ? n-1 : Math.random()<.35 ? 1 : 0;
+  }
+  save();
+}
+
+
+function parseTable(text) {
+  const separator = text.split('\n')[0].includes('\t') ? '\t' : ',';
+  const rows = [];
+  let row=[], field='', quoted=false;
+  for (let i=0;i<text.length;i++) {
+    const ch=text[i];
+    if (ch==='"') {
+      if (quoted && text[i+1]==='"') { field+='"'; i++; }
+      else quoted=!quoted;
+    } else if (!quoted && (ch===separator || ch==='\n')) {
+      row.push(field.trim()); field='';
+      if (ch==='\n') { if (row.some(Boolean)) rows.push(row); row=[]; }
+    } else field+=ch;
+  }
+  if (quoted) throw Error('引号不匹配，请检查文件格式。');
+  row.push(field.trim());
+  if (row.some(Boolean)) rows.push(row);
+  return rows;
+}
+
+function weeksOf(text) {
+  const values=new Set();
+  for (const piece of text.split(/[,，、]/)) {
+    const m=piece.trim().match(/^(\d+)(?:[-~至](\d+))?([单双])?$/);
+    if (!m || +m[1] > +(m[2] || m[1]) || +(m[2] || m[1])>53) throw Error('教学周格式不正确');
+    for (let n=+m[1]; n<=+(m[2]||m[1]); n++) {
+      if (!m[3] || (n%2===1)===(m[3]==='单')) values.add(n);
+    }
+  }
+  if (!values.size) throw Error('没有有效教学周');
+  return [...values];
+}
+
+function parseTime(text) {
+  if (!text || /^(待定|未安排|无)$/.test(text)) return [];
+  const slots=[];
+  for (let line of text.split(/[\n;；]+/)) {
+    line=line.replace(/\s/g,'');
+    if (!line) continue;
+    const standard=line.match(/^(.+?)周(?:星期|周)([一二三四五六日天])第?([\d,，、~至-]+)节?$/);
+    const school=line.match(/^(?:.*?)(?:周|星期)([一二三四五六日天])第(\d+)节第[（(](.+?)[）)]周.*$/);
+    if (!standard && !school) throw Error('无法识别上课时间，请按“1-16周 星期二 3-4”填写');
+    const day=' 一二三四五六日'.indexOf((standard?standard[2]:school[1]).replace('天','日'));
+    const weeks=weeksOf(standard?standard[1]:school[3]);
+    const periods=standard ? weeksOf(standard[3]) : school[2].match(/.{1,2}/g).map(Number);
+    for (const period of periods) slots.push({day,period,weeks});
+  }
+  return slots;
+}
+
+function importRows(raw) {
+  const text=raw.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/^\n+|\n+$/g,'');
+  if (!text) throw Error('请粘贴已有课程或选择文件。');
+  if (/^\s*[\[{]/.test(text)) {
+    const data=JSON.parse(text);
+    const rows=Array.isArray(data) ? data : data.enrolled;
+    if (!Array.isArray(rows)) throw Error('请选择已选课程 JSON，不能把整份课程清单作为已选。');
+    if (data.term && data.term!==term) throw Error('所选文件属于其他学期。');
+    return rows.map(row=>typeof row==='string'?{id:row}:row);
+  }
+  const table=parseTable(text);
+  const keys={ '通知单号':'id','通知单编号':'id','课程编号':'code','课程编码':'code','课程名称':'name','课程名':'name',
+    '学分':'credit','开课时间地点':'time','上课时间':'time','上课教师':'teacher','授课教师':'teacher',
+    '上课校区':'campus','校区':'campus','上课地点':'place','教室':'place' };
+  if (!table.length) throw Error('未发现课程记录。');
+  const header=table[0].map(s=>keys[s] || s);
+  if (!header.some(key=>['id','name','code'].includes(key))) {
+    if (table.some(row=>row.length!==1)) throw Error('多列数据请带上课程名称、学分等表头。');
+    return table.map(row=>({id:row[0]}));
+  }
+  return table.slice(1).map((row,index)=>{
+    if (row.length>header.length) throw Error('第 '+(index+1)+' 条列数超出表头，请用双引号包住含逗号的内容。');
+    return Object.fromEntries(header.map((key,i)=>[key,row[i]||'']));
+  });
+}
+
+function resolveImported(input) {
+  const id=String(input.id||'').trim();
+  if (id && byId.has(id)) return byId.get(id);
+  if (id && state.enrolled.includes(id)) return findCourse(id);
+  const code=String(input.code||'').trim();
+  const name=String(input.name||'').trim();
+  if (code && !id && !input.time && !input.slots) {
+    const matches=courses.filter(c=>c.code===code && (!name || c.name===name));
+    if (matches.length===1) return matches[0];
+    if (matches.length>1) throw Error('同一课号有多个课堂，请补充通知单号或上课时间。');
+  }
+  if (!name || !code || input.credit==null || input.credit==='' || !Number.isFinite(+input.credit) || +input.credit<0) {
+    throw Error('未匹配到课堂，请提供有效通知单号或补全课程编码、课程名称和学分');
+  }
+  const slots=input.slots ?? parseTime(String(input.time||''));
+  if (!Array.isArray(slots) || slots.some(s=>!Number.isInteger(s.day)||s.day<1||s.day>7||
+      !Number.isInteger(s.period)||s.period<1||s.period>12||!Array.isArray(s.weeks)||!s.weeks.length||
+      s.weeks.some(w=>!Number.isInteger(w)||w<0||w>53))) throw Error('星期、节次或周次无效');
+  return {id:id || 'import-'+code+'-'+hash32(JSON.stringify(slots)),code,name,credit:+input.credit,slots,
+    teacher:String(input.teacher||''),campus:String(input.campus||''),place:String(input.place||''),tab:'已导入'};
+}
+
+let plan=[];
+function invalidatePreview() {
+  plan=[]; $('preview').textContent=''; $('preview').className=''; $('apply').disabled=true;
+}
+function inspectImport() {
+  invalidatePreview();
+  try {
+    const rows=importRows($('import-text').value);
+    if (!rows.length) throw Error('未发现课程记录。');
+    const ids=new Set(state.enrolled);
+    const combined=state.enrolled.map(findCourse);
+    const notes=[];
+    for (const [idx,row] of rows.entries()) {
+      let c;
+      try { c=resolveImported(row); }
+      catch (e) { throw Error('第 '+(idx+1)+' 条：'+e.message); }
+      if (ids.has(c.id)) continue;
+      const other=combined.find(x=>slotsOverlap(x.slots,c.slots));
+      const warning=other ? ' · 与“'+other.name+'”冲突' : c.slots.length?'':' · 时间待定';
+      plan.push(c); combined.push(c); ids.add(c.id);
+      notes.push(c.name+' · '+c.credit+' 学分'+warning);
+    }
+    const totals=new Map();
+    for (const c of combined) totals.set(c.code,Math.max(totals.get(c.code)||0,+c.credit));
+    const total=Math.round([...totals.values()].reduce((a,b)=>a+b,0)*100)/100;
+    const warning=total>state.maxCredits?'（超过上限）':'';
+    $('preview').textContent='新增 '+plan.length+' 条，跳过重复 '+(rows.length-plan.length)+' 条，合计 '+total+' 学分'+warning+'\n'+notes.join('\n');
+    $('apply').disabled=!plan.length;
+  } catch(e) {
+    plan=[]; $('preview').className='error'; $('preview').textContent=e.message;
+  }
+}
+$('inspect').onclick=inspectImport;
+$('import-text').oninput=invalidatePreview;
+$('fill-example').onclick=()=>{
+  $('import-text').value='课程编码,课程名称,学分,上课时间\nMY101,已有课程,2,1-16周 星期一 1-2';
+  inspectImport();
+};
+$('import-file').onchange=async e=>{
+  const file=e.target.files[0];
+  if (!file) return;
+  invalidatePreview();
+  try {
+    const bytes=await file.arrayBuffer();
+    let text=new TextDecoder().decode(bytes);
+    if (text.includes('\uFFFD')) text=new TextDecoder('gb18030').decode(bytes);
+    $('import-text').value=text;
+    inspectImport();
+  } catch { $('preview').textContent='读取失败，请复制表格内容后粘贴。'; }
+};
+$('apply').onclick=()=>{
+  if (!plan.length || pending()) return;
+  for (const c of plan) {
+    if (!byId.has(c.id)) state.extras.push(c);
+    state.enrolled.push(c.id);
+  }
+  record('已导入 '+plan.length+' 门课程');
+  $('import').close(); drawAll(); notify('已合并 '+plan.length+' 门课程','success');
+  invalidatePreview();
+};
+function exportSelected() {
+  const blob=new Blob([JSON.stringify({term,enrolled:state.enrolled.map(findCourse)},null,2)],{type:'application/json'});
+  const link=element('a');
+  link.href=URL.createObjectURL(blob);
+  link.download='hnu-已选课程-'+term+'.json'; link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+}
+
+
+function refresh() {
+  if (inFlight) { notify('请求仍在排队，请稍后核对。'); return; }
+  if (unconfirmed) state=unconfirmed;
+  unconfirmed=false;
+  drawAll(); record('刷新结果 · 已选 '+state.enrolled.length+' 门');
+  notify('已刷新，当前已选 '+state.enrolled.length+' 门，共 '+creditTotal()+' 学分','success');
+}
+function showLog() {
+  $('records').replaceChildren();
+  for (const item of state.records) {
+    const li=element('li');
+    li.append(element('time',new Date(item.at).toLocaleTimeString('zh-CN',{hour12:false})),item.text);
+    $('records').append(li);
+  }
+  if (!state.records.length) $('records').append(element('li','还没有操作记录。'));
+  $('log').showModal();
+}
+function reset() {
+  confirmAction('清空练习','确定清空本轮的已选课程、导入记录、倒计时和演练记录吗？',()=>{
+    inFlight=null; unconfirmed=false; searchNumber++;
+    state={...defaults(),scenario:state.scenario,maxCredits:state.maxCredits};
+    $('lock-entry').checked=false;
+    $('countdown').hidden=true;
+    $('import-text').value=''; $('import-file').value=''; invalidatePreview();
+    save(); drawAll(); notify('已清空本轮练习');
+  });
+}
+async function enter() {
+  if (state.scenario==='super') {
+    const button=$('enter');
+    button.disabled=true;
+    button.replaceChildren(element('i',null,'spin'),'正在进入选课…');
+    await new Promise(r=>setTimeout(r,850+Math.floor(Math.random()*1100)));
+    button.textContent='进入选课';
+    button.disabled=false;
+  }
+  $('entry').hidden=true; $('workspace').hidden=false;
+  $('heading').textContent=title;
+  $('workspace').classList.remove('expanded'); $('expand').textContent='展开';
+  if ($('lock-entry').checked) { countdown(); $('lock-entry').checked=false; }
+  setTab(labels[0]); drawAll(); tick(); window.scrollTo(0,0);
+}
+function back() {
+  if (pending()) return;
+  searchNumber++;
+  $('entry').hidden=false; $('workspace').hidden=true;
+  $('heading').textContent='湖南大学模拟选课中心';
+  if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  stats();
+}
+document.addEventListener('click',event=>{
+  const btn=event.target.closest('button');
+  if (!btn) return;
+  if (btn.dataset.mode) { mode(btn.dataset.mode); return; }
+  switch (btn.dataset.action) {
+    case 'close': btn.closest('dialog').close(); break;
+    case 'rules': $('rules').showModal(); break;
+    case 'import': if (!pending()) { invalidatePreview(); $('import-file').value=''; $('import').showModal(); } break;
+    case 'export': if (!pending()) exportSelected(); break;
+    case 'log': showLog(); break;
+    case 'preset': preset(); break;
+    case 'countdown': if (!pending()) countdown(); break;
+    case 'refresh': refresh(); break;
+    case 'reset': reset(); break;
+    case 'back': back(); break;
+  }
+});
+$('enter').onclick=enter;
+$('full-screen').onclick=async()=>{
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch { notify('请使用浏览器的全屏功能'); }
+};
+document.onfullscreenchange=()=>{ $('full-screen').textContent=document.fullscreenElement?'退出全屏':'全屏显示'; };
+$('expand').onclick=()=>{ $('expand').textContent=$('workspace').classList.toggle('expanded')?'收起':'展开'; };
+for (const name of labels) {
+  const button=element('button',name);
+  button.setAttribute('role','tab'); button.onclick=()=>setTab(name);
+  $('tabs').append(button);
+}
+for (const id of ['entry-mode','scenario-select']) {
+  for (const [value,[name]] of Object.entries(modes)) $(id).add(new Option(name,value));
+  $(id).onchange=()=>mode($(id).value);
+}
+for (const id of ['entry-limit','limit']) $(id).onchange=()=>{ if (pending()) stats(); else setLimit($(id)); };
+const filters=$('filters');
+DAY_CN.forEach((d,i)=>{ if (i) filters.elements.skxq.add(new Option(d,i)); });
+for (let i=1;i<=12;i++) {
+  for (const select of ['skjc','endJc']) filters.elements[select].add(new Option(i,i));
+}
+let searchNumber=0;
+filters.onsubmit=async e=>{
+  e.preventDefault();
+  const q=new URLSearchParams(new FormData(filters));
+  const start=q.get('skjc'), end=q.get('endJc');
+  if ((start || end) && (!q.get('skxq') || !start || !end || +start>+end)) {
+    notify('请选择星期及完整的起止节次。','error'); return;
+  }
+  if (pending()) return;
+  const ticket=++searchNumber;
+  const button=filters.querySelector('[type=submit]');
+  if (state.scenario==='super') {
+    button.disabled=true;
+    button.replaceChildren(element('i',null,'spin'),'查询中');
+    await new Promise(r=>setTimeout(r,500+Math.floor(Math.random()*1400)));
+    button.disabled=false;
+    button.textContent='查询';
+    if (ticket!==searchNumber || inFlight || unconfirmed) return;
+    if (Math.random()<.12) { record('查询超时，保留之前的结果'); notify('查询超时，仍显示上次结果，请重试。','error'); return; }
+  }
+  query=q; page=1; $('tableDivWarp').scrollTo(0,0); drawCandidates();
+};
+filters.querySelector('[type=reset]').onclick=e=>{ e.preventDefault(); resetQuery(); };
+$('prev').onclick=()=>{ page--; drawCandidates(); $('tableDivWarp').scrollTop=0; };
+$('next').onclick=()=>{ page++; drawCandidates(); $('tableDivWarp').scrollTop=0; };
+$('size').onchange=()=>{ page=1; drawCandidates(); };
+$('pageNumber').onchange=e=>{ page=Math.trunc(+e.target.value)||1; drawCandidates(); };
+$('term').textContent=term; $('batch-title').textContent=title;
+$('meta-info').textContent=(embedded?'本地清单':'示例课程')+' · '+courses.length+' 条';
+$('source-note').textContent=embedded?'使用本地导入的学期清单，余量为模拟值。':'当前使用虚构的示例课程，不能作为真实开课依据。';
+$('download').hidden=location.protocol==='file:';
+$('download').href=location.href.split('#')[0];
+$('download').download='hnu-选课模拟器-'+term+'.html';
+stats(); tick();
+setInterval(tick,100);
+setInterval(rushTick,2200);
+</script>
+</body>
+</html>
