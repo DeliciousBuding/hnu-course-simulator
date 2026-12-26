@@ -1,0 +1,20 @@
+name: 功能建议
+description: 希望哪一步更方便？
+title: "[建议] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这里的内容会公开。请勿上传个人课表、学号、登录信息、学期清单或离线 HTML。涉及隐私泄露请改用[私密报告](https://github.com/DeliciousBuding/hnu-course-simulator/security/advisories/new)。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 哪一步不方便？
+      placeholder: 例如，在手机上核对选课结果时，需要来回滚动才能看清节次。
+    validations:
+      required: true
+  - type: textarea
+    id: improvement
+    attributes:
+      label: 你希望怎样操作？（选填）

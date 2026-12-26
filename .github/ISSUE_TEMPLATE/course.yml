@@ -1,0 +1,28 @@
+name: 课程信息纠错
+description: 反馈学期、周次、学分或校区等显示问题
+title: "[课程] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这里的内容会公开。请勿上传个人课表、学号、登录信息、学期清单或离线 HTML。涉及隐私泄露请改用[私密报告](https://github.com/DeliciousBuding/hnu-course-simulator/security/advisories/new)。
+  - type: input
+    id: location
+    attributes:
+      label: 学期和课程
+      description: 填写学期与公开的课程名或编码即可，不要提供个人选课记录。
+    validations:
+      required: true
+  - type: textarea
+    id: correction
+    attributes:
+      label: 哪项信息需要更正？
+      placeholder: 例如，学校发布的时间为双周，页面显示为每周。
+    validations:
+      required: true
+  - type: input
+    id: reference
+    attributes:
+      label: 可公开查阅的依据（选填）
+      description: 可填写学校公开通知的标题或链接，请勿粘贴登录后地址或分享密钥。

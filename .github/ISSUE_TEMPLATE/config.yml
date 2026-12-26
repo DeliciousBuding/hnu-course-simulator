@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 私下报告安全或隐私问题
+    url: https://github.com/DeliciousBuding/hnu-course-simulator/security/advisories/new
+    about: 如发现信息泄露或安全漏洞，请勿公开提交。
+  - name: 查看使用说明
+    url: https://github.com/DeliciousBuding/hnu-course-simulator#readme
+    about: 查看导入已有课程、练习模式和离线使用方法。

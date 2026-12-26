@@ -1,14 +1,16 @@
 # HNU 选课模拟器
 
-**[进入选课模拟器](https://deliciousbuding.github.io/hnu-course-simulator/)**
+**[进入选课模拟器](https://deliciousbuding.github.io/hnu-course-simulator/)**　·　[报告问题](https://github.com/DeliciousBuding/hnu-course-simulator/issues/new?template=bug.yml)　·　[课程纠错](https://github.com/DeliciousBuding/hnu-course-simulator/issues/new?template=course.yml)　·　[提建议](https://github.com/DeliciousBuding/hnu-course-simulator/issues/new?template=idea.yml)
 
-打开页面，点「进入选课」就能练习，无需安装、登录或上传课表。点右上角「下载离线版」，之后双击文件就能用。非官方练习工具，不连接真实教务系统。
+打开页面，点「进入选课」即可练习。想离线用，点顶栏「下载离线版」保存 HTML，之后双击打开。窄屏下部分操作收在「更多」里。
 
-- **正常选课**　按课程名称、教师或时间查询，选课后在下方核对结果与课表。
+> **免责声明**　本项目由学生独立维护，与湖南大学及教务系统服务商无隶属或授权关系。模拟器不会向学校提交选课或退选请求。课程清单仅供参考，实际开课、余量、选课资格、时间冲突和学分认定以学校通知及正式教务系统为准。练习结果不代表实际选课结果。
+
+- **正常选课**　按课程、教师或时间查询，选课后在下方核对结果和课表。
 - **热门抢课**　余量会变化，重新查询可以查看新名额。
-- **超级模拟**　会随机卡顿、转圈或超时。点击没反应时先点「刷新结果」，再看「演练记录」。请求丢包时未选入，回执丢失时可能已经成功。
+- **超级模拟**　遇到卡顿或超时时先点「刷新结果」，再看「演练记录」。请求丢包时未选入，回执丢失时可能已经成功。
 
-「练习设置」可调整学分上限、预置课程，或单独练习某一种故障。课程余量、故障和选课结果均为模拟，不能用于判断真实选课资格。
+个人练习只保存在当前浏览器，导入内容不会上传。共享电脑上用完请清空练习并移走个人备份。点击顶栏 GitHub 图标会在新标签页打开公开仓库。
 
 ## 导入已有课程
 
@@ -22,34 +24,22 @@ MY102,示例课程乙,3,1-16双周 星期四 5-6
 
 预览列出新增、重复、冲突和时间待定的记录。确认后合并到当前已选课表。时间待定的记录只计学分。导入失败时整批不写入。导出已选 JSON 可以换设备恢复，不要公开自己的备份。
 
-## 制作本学期的单文件
+## 反馈与贡献
 
-仓库只带程序和运行时生成的虚构示例。学期清单单独保存在本机。Excel 是输入，JSON 是课程数据格式，HTML 是分发件。每门课的 `slots` 保存星期、节次和离散教学周。
+遇到问题时，先[搜索已有反馈](https://github.com/DeliciousBuding/hnu-course-simulator/issues)。找不到相同情况，可以[新建 Issue](https://github.com/DeliciousBuding/hnu-course-simulator/issues/new/choose)。请用虚构课程复现，别把个人课表、学号、真实课程文件或带数据的 HTML 发到公开区。发现隐私泄露或安全问题，请走[私密报告](https://github.com/DeliciousBuding/hnu-course-simulator/security/advisories/new)。
 
-```sh
-python -m pip install pandas xlrd openpyxl
-python scripts/import-catalog.py data/课程清单.xls --term 2026-2027-2 --out data/2026-2027-2.json
-node scripts/build-standalone.mjs --catalog data/2026-2027-2.json
-```
+欢迎修正说明、改善手机布局、补充测试或提交代码。请先读[贡献指南](CONTRIBUTING.md)和[社区约定](CODE_OF_CONDUCT.md)。参与讨论或提交补丁都可以，不要求先开 Issue。
 
-带清单的文件位于 `.local/hnu-选课模拟器-2026-2027-2.html`。脚本只替换课程数据，不修改入口。每学期更换 JSON 即可，原始 Excel、转换结果和个人导出均不进 Git。
+### 贡献者
 
-**隐私边界**　任何拿到成品或访问页面的人都能读取其中的完整课程清单。分发前确认其中的课程、教师和备注允许分享。托管时只将选定的单文件命名为 `index.html`，不要上传整个项目目录。
+由 [@DeliciousBuding](https://github.com/DeliciousBuding) 发起并维护。感谢所有报告问题、帮忙复现和改进代码的同学。[查看代码贡献者](https://github.com/DeliciousBuding/hnu-course-simulator/graphs/contributors) · [查看已合并的 PR](https://github.com/DeliciousBuding/hnu-course-simulator/pulls?q=is%3Apr+is%3Amerged)
 
-## 本地验证与发布
+## 源码与数据
 
-使用 Node.js 24 和 pnpm。双击打开不需要这些工具。浏览器测试在 Windows 使用 Edge，在其他系统使用 Playwright Chromium。
+公开仓库只含程序、合成示例、测试和文档。真实学期清单仅在发布时嵌入 Pages 的 HTML，访问者和下载者可以读取这些课程信息。个人导入的已选记录不会写入分发件。
 
-```sh
-pnpm install --frozen-lockfile
-pnpm run check
-pnpm run test:e2e
-python -B -m unittest discover -s tests -p "test_*.py"
-pnpm run preview
-```
+[本地开发与验证](CONTRIBUTING.md#本地验证) · [维护者发布说明](docs/publishing.md) · [安全与隐私](SECURITY.md)
 
-非 Windows 上先运行 `pnpm exec playwright install chromium`。预览地址为 `http://127.0.0.1:4173/`。普通构建将公开入口原样复制到 `dist/`。GitHub Pages 使用同一个入口，在发布时临时注入学期清单。仅发布校验过的 HTML，仓库里不保存课程数据或构建产物。
+本项目采用 [MIT 许可证](./LICENSE)。许可证适用于程序，不授予第三方课程数据的分发权。
 
-维护者更新学期时，在已启用 Actions 部署的仓库运行 `node scripts/publish-pages.mjs data/2026-2027-2.json`。需要已登录的 GitHub CLI。脚本在本地构建，并将压缩后的清单临时传给 Pages 工作流。工作流校验成品 SHA-256 后才发布。
-
-本项目是非官方练习工具，采用 [MIT 许可证](./LICENSE)。许可证适用于程序，不授予第三方课程数据的分发权。
+顶栏 GitHub 标志来自 [GitHub Octicons](https://github.com/primer/octicons)，图标许可随单文件保留。

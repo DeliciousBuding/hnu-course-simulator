@@ -1,0 +1,36 @@
+name: 报告问题
+description: 功能异常、显示错位或导入失败
+title: "[问题] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这里的内容会公开。请勿上传个人课表、学号、登录信息、学期清单或离线 HTML。涉及隐私泄露请改用[私密报告](https://github.com/DeliciousBuding/hnu-course-simulator/security/advisories/new)。
+  - type: dropdown
+    id: edition
+    attributes:
+      label: 在哪里遇到问题？
+      options:
+        - 在线版
+        - 离线 HTML
+        - 两者都有
+        - 本地开发版
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 设备和浏览器
+      placeholder: 例如，手机 Safari 或电脑 Edge
+  - type: textarea
+    id: steps
+    attributes:
+      label: 做了什么，实际发生了什么？
+      placeholder: 例如，正常选课时选了周一第 1–2 节，结果中出现只在周一下午上课的课堂。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 你希望看到什么？
