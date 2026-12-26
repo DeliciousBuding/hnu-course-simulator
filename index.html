@@ -25,10 +25,22 @@ button.primary:hover:not(:disabled){background:#3067bf;color:white}
 button.danger{color:var(--red);border-color:#efb5b5}
 button.danger:hover:not(:disabled){color:white;background:var(--red);border-color:var(--red)}
 a.control{text-decoration:none}
-label,.row,.toolbar,.tools,.split,.section-title,nav,header,.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+label,.row,.split,.section-title,nav,header,.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .split,header,.section-title{justify-content:space-between}
-header{background:var(--blue);color:white;padding:12px 18px;min-height:56px}
-header h1{font-size:18px;display:flex;align-items:center;gap:11px;letter-spacing:.2px}
+header{position:relative;flex-wrap:nowrap;background:var(--blue);color:white;padding:10px 18px;min-height:56px}
+header h1 svg{flex:none}
+#heading{overflow:hidden;text-overflow:ellipsis}
+body:has(#workspace[hidden]) .practice-only,header:has(#countdown:not([hidden])) #timer-start,#more{display:none}
+#stats{font-size:13px;white-space:nowrap;margin-inline:2px 6px}
+#refresh{color:#2359af;background:white}
+header #refresh:hover{background:#edf4ff}
+header .danger{color:white;border-color:#ffffff65}
+#extras{flex-wrap:nowrap}
+#extras #meta-info{margin-left:4px}
+.repo-link{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;color:white}
+.repo-link:hover,.repo-link:focus-visible{background:#ffffff26}
+.repo-link:focus-visible{outline-color:white}
+header h1{flex:1;min-width:0;white-space:nowrap;font-size:18px;display:flex;align-items:center;gap:11px;letter-spacing:.2px}
 header button,header a.control,header select{background:#ffffff17;color:#fff;border-color:#ffffff65;font-size:13px}
 header option{color:var(--ink);background:white}
 header .pill{color:#dcebff;background:#2c63b9}
@@ -57,12 +69,9 @@ h3{font-size:15px}
 #entry .modes span:not(.warn){color:var(--dim);font-size:13px;line-height:1.7}
 #entry .hint{padding:10px 14px;background:#e8effb;color:#415e8c;border-radius:5px;font-size:13px}
 #entry .bottom{margin-top:16px}
-#workspace{padding:10px 12px;display:grid;gap:10px;grid-template-rows:auto minmax(340px,1fr) minmax(240px,36%);height:calc(100dvh - 56px);min-height:704px}
-#workspace.expanded{grid-template-rows:auto minmax(340px,1fr)}
+#workspace{padding:10px 12px;display:grid;gap:10px;grid-template-rows:minmax(340px,1fr) minmax(240px,36%);height:calc(100dvh - 56px);min-height:704px}
+#workspace.expanded{grid-template-rows:minmax(340px,1fr)}
 .expanded #overview{display:none}
-.tools{padding:7px 12px;gap:9px;font-size:13px}
-#limit{width:72px}
-.tools .actions{margin-left:auto}
 #countdown{background:#fff1da;color:var(--orange)}
 #catalog-card,#overview section{display:flex;flex-direction:column;min-height:0}
 nav{flex-wrap:nowrap;overflow-x:auto;gap:0;margin-right:auto}
@@ -92,7 +101,7 @@ td.clamp{max-width:185px;overflow:hidden;text-overflow:ellipsis}
 td.conflict{color:var(--red)}
 .empty{text-align:center!important;color:var(--dim);padding:24px}
 .pager{padding:9px 13px;gap:8px;font-size:13px}
-.pager button,.pager input,.pager select,.tabbar .actions button,.tools button,.tools input,.tools select,#filters button,#filters select,#filters input[type=text]{padding:4px 9px;font-size:13px}
+.pager button,.pager input,.pager select,.tabbar .actions button,#filters button,#filters select,#filters input[type=text]{padding:4px 9px;font-size:13px}
 .pager .actions{gap:5px}
 #pageNumber{width:54px}
 #overview{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-height:0}
@@ -124,19 +133,58 @@ dialog button.close{border:0;color:var(--dim);padding:2px 6px;font-size:20px}
   header{padding:9px 12px}
   header h1{font-size:16px}
   nav button{padding-inline:10px}
-  .tools .actions{gap:5px}
-  #workspace{height:auto;grid-template-rows:auto minmax(420px,51vh) minmax(300px,36vh)}
-  #workspace.expanded{grid-template-rows:auto minmax(510px,80vh)}
+  #workspace{height:auto;grid-template-rows:minmax(420px,51vh) minmax(300px,36vh)}
+  #workspace.expanded{grid-template-rows:minmax(510px,80vh)}
+}
+@media(max-width:1540px){
+  header,header .actions{gap:6px}
+  header button,header a.control,header .pill{padding-inline:8px}
+}
+@media(max-width:1440px){
+  header button,header a.control,header .pill{padding-inline:6px}
+  header,header .actions{gap:5px}
+}
+@media(max-width:1400px){
+  body:has(#workspace:not([hidden])) #meta-info{display:none}
+}
+@media(max-width:1330px){
+  header h1{font-size:15px;gap:6px}
+  header button,header a.control,header .pill,#stats{font-size:12px;padding-inline:6px}
+}
+@media(max-width:1180px){
+  #more{display:block}
+  #extras{display:none;position:absolute;right:12px;top:calc(100% - 3px);z-index:10;background:white;border:1px solid var(--line);border-radius:7px;padding:6px;box-shadow:0 6px 20px #152c5326}
+  #more[aria-expanded=true]+#extras{display:grid}
+  #extras button,#extras a.control{border:0;color:var(--ink);text-align:left;padding:7px 16px;font-size:14px}
+  #extras button:hover,#extras a.control:hover{background:#eff5ff}
+  #extras button.danger{color:var(--red)}
+  #extras #meta-info{margin:0}
+}
+@media(max-width:860px){
+  body:has(#workspace:not([hidden])) #heading{display:none}
+  body:has(#workspace:not([hidden])) header h1::after{content:'模拟选课'}
+  header{gap:5px;padding:8px}
+}
+@media(max-width:595px){
+  body:has(#workspace:not([hidden])) header h1::after, #mode-name{display:none}
+  #stats{padding:0;margin:0}
+  body:has(#workspace:not([hidden])) header h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  header #timer-start, header #countdown{margin-right:auto}
+}
+@media(max-width:370px){
+  header button,header #countdown{padding-inline:3px}
+  header{padding-inline:4px;gap:3px}
+  #stats{font-size:11px}
+  header #timer-start{font-size:11px}
 }
 @media(max-width:850px){
   #entry{margin:16px auto;padding:0 10px}
   #entry .modes{grid-template-columns:1fr;gap:7px}
   #entry .modes button{padding:10px 12px}
   #entry .modes strong{margin-bottom:2px}
-  #workspace{padding:6px;gap:7px;grid-template-rows:auto minmax(590px,74vh) auto}
+  #workspace{padding:6px;gap:7px;grid-template-rows:minmax(590px,74vh) auto}
   #overview{grid-template-columns:1fr}
   #overview section{height:320px}
-  .tools .actions{margin-left:0}
   #filters .row{gap:6px}
   #filters input[type=text]{width:125px}
   #filters{padding-inline:9px}
@@ -150,12 +198,13 @@ dialog button.close{border:0;color:var(--dim);padding:2px 6px;font-size:20px}
   #entry td{padding:4px 0}
 }
 @media(max-width:560px){
-  #workspace{grid-template-rows:auto minmax(725px,88vh) auto}
-  #workspace.expanded{grid-template-rows:auto minmax(770px,92vh)}
+  #workspace{grid-template-rows:minmax(725px,88vh) auto}
+  #workspace.expanded{grid-template-rows:minmax(770px,92vh)}
   .pager{padding:7px}
   .pager .actions{gap:4px}
   #filters .row{gap:6px 9px}
   header .actions{gap:5px}
+  header h1{font-size:15px;gap:7px}
   .tabbar .actions{width:100%;justify-content:flex-end}
 }
 </style>
@@ -164,12 +213,48 @@ dialog button.close{border:0;color:var(--dim);padding:2px 6px;font-size:20px}
 <body>
 <header>
   <h1><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v5m10-5v5M3 10h18M8 15l3 3 5-5"/></svg><span id="heading">湖南大学模拟选课中心</span></h1>
-  <div class="actions">
+  <span class="pill practice-only" id="mode-name"></span>
+  <button class="practice-only" id="timer-start" data-action="countdown">10s 倒计时</button>
+  <span id="countdown" class="pill practice-only" hidden></span>
+  <span class="practice-only" id="stats"></span>
+  <button data-action="refresh" class="practice-only" id="refresh">刷新结果</button>
+  <button id="more" aria-expanded="false" aria-controls="extras">更多</button>
+  <div class="actions" id="extras">
+    <button class="practice-only" data-action="log">演练记录</button>
+    <button class="practice-only" data-action="export">导出已选</button>
+    <button class="practice-only danger" data-action="reset">清空</button>
     <span class="pill" id="meta-info"></span>
     <button data-action="import">导入已选课</button>
     <button data-action="settings">练习设置</button>
     <a id="download" class="control">下载离线版</a>
   </div>
+  <a class="repo-link" href="https://github.com/DeliciousBuding/hnu-course-simulator"
+     target="_blank" rel="noopener noreferrer" aria-label="在 GitHub 查看模拟器源码（新标签页）" title="GitHub 仓库 · 查看源码和反馈问题">
+    <!-- GitHub Octicons · mark-github-16 · https://github.com/primer/octicons
+MIT License
+
+Copyright (c) 2026 GitHub Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+    -->
+    <svg width="24" height="24" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></svg>
+  </a>
 </header>
 <main id="entry">
   <div class="split intro">
@@ -193,18 +278,6 @@ dialog button.close{border:0;color:var(--dim);padding:2px 6px;font-size:20px}
 </main>
 
 <main id="workspace" hidden>
-  <div class="tools card">
-    <span id="mode-name" class="tag"></span>
-    <button data-action="countdown">10s 倒计时</button>
-    <span id="countdown" class="pill" hidden></span>
-    <span class="tag" id="stats"></span>
-    <div class="actions">
-      <button data-action="log">演练记录</button>
-      <button data-action="export">导出已选</button>
-      <button data-action="refresh" class="primary" id="refresh">刷新结果</button>
-      <button data-action="reset" class="danger">清空</button>
-    </div>
-  </div>
   <section class="card" id="catalog-card">
     <div class="split tabbar">
       <nav id="tabs" aria-label="选课分类"></nav>
@@ -288,6 +361,7 @@ dialog button.close{border:0;color:var(--dim);padding:2px 6px;font-size:20px}
 <dialog id="rules">
   <div class="section-title"><h2>模拟选课规则</h2><button class="close" aria-label="关闭" data-action="close">×</button></div>
   <div class="content">
+    <p>本工具由学生独立维护，未接入学校教务系统。练习不会选上或退掉真实课程，请到学校教务系统确认正式结果。</p>
     <p>课程余量和系统故障均为本地模拟。正常模式按余量、时间冲突和学分上限判断，拆分授课的同一课程编码按最高学分计一次。</p>
     <p>星期、节次和教学周同时重叠才算时间冲突。尚未公布的时段无法判定，请自行核对。通选细分和个人限选资格不在清单内。</p>
     <p>超级模拟会随机出现高峰卡顿、点击无响应、排队失败、请求丢包或回执丢失。没看到成功提示时，先刷新结果核对。演练记录可查看实际发生了什么。</p>
@@ -764,7 +838,7 @@ function tick() {
   const left=state.countdownEndsAt-Date.now();
   if (left>0) {
     $('countdown').hidden=false;
-    $('countdown').textContent='倒计时 '+(left/1000).toFixed(1)+'s';
+    $('countdown').textContent=(left/1000).toFixed(1)+'s';
   } else if (!$('countdown').hidden) {
     $('countdown').hidden=true;
     notify('选课通道已开放！','success');
@@ -998,7 +1072,17 @@ function back() {
   if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
   stats();
 }
+const more=$('more');
+function closeMenu() { more.setAttribute('aria-expanded','false'); }
+document.addEventListener('keydown',e=>{
+  if (e.key==='Escape' && more.getAttribute('aria-expanded')==='true') { closeMenu(); more.focus(); }
+});
 document.addEventListener('click',event=>{
+  if (event.target===more) {
+    more.setAttribute('aria-expanded',more.getAttribute('aria-expanded')!=='true');
+    return;
+  }
+  closeMenu();
   const btn=event.target.closest('button');
   if (!btn) return;
   if (btn.dataset.mode) { mode(btn.dataset.mode); return; }

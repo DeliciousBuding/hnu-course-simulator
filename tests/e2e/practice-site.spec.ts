@@ -107,7 +107,7 @@ test('用户数据隔离，预置、清空和切换轮次保留正确状态',asy
   await other.goto(page.url());
   await expect(other.locator('#entry-selected')).toContainText('已选 0');
   await other.close();
-  await page.locator('#workspace [data-action=reset]').click();
+  await page.locator('header [data-action=reset]').click();
   await page.locator('#confirm-ok').click();
   await expect(page.locator('#enrolled button')).toHaveCount(0);
 });
@@ -115,9 +115,58 @@ test('用户数据隔离，预置、清空和切换轮次保留正确状态',asy
 test('旧页面不会在清空后通过延迟操作重新选入',async ({page})=>{
   await enter(page,'slow');
   await first(page).click();
-  await page.locator('#workspace [data-action=reset]').click();
+  await page.locator('header [data-action=reset]').click();
   await page.locator('#confirm-ok').click();
   await page.waitForTimeout(1700);
   await expect(page.locator('#enrolled button')).toHaveCount(0);
   await expect(page.locator('#stats')).toContainText('已选 0');
+});
+
+test('顶栏仓库链接在手机和桌面均可用，新标签页不打断练习',async ({ page, context })=>{
+  const repo='https://github.com/DeliciousBuding/hnu-course-simulator';
+  await context.route(repo,route=>route.fulfill({contentType:'text/html',body:'<title>Repository</title>'}));
+  await page.goto('/hnu-course-simulator/');
+  const link=page.getByRole('link',{name:/GitHub/});
+  for (const width of [1440, 1024, 390, 320]) {
+    await page.setViewportSize({ width, height:800 });
+    await expect(link).toBeInViewport({ratio:1});
+    await expect(link.locator('svg')).toBeVisible();
+    expect(await page.locator('header').evaluate(h=>h.scrollWidth<=h.clientWidth)).toBe(true);
+  }
+  await page.locator('#enter').click();
+  await first(page).click();
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await expect(link).toBeInViewport({ratio:1});
+  const opened=page.waitForEvent('popup');
+  await link.focus();
+  await page.keyboard.press('Enter');
+  const popup=await opened;
+  await expect(popup).toHaveURL(repo);
+  expect(await popup.evaluate(()=>window.opener===null)).toBe(true);
+  await popup.close();
+  await expect(page.locator('#enrolled button')).toHaveCount(1);
+});
+
+test('进入练习后只有一行顶栏，窄屏的更多菜单可以使用',async ({page})=>{
+  await enter(page,'rush');
+  for (const width of [1600,1440,1366,1280,1181,1151,1024,768,390,320]) {
+    await page.setViewportSize({width,height:800});
+    const rects=await page.locator('header').evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      const visible=[...el.querySelectorAll('button,a,#stats,#mode-name,#heading')].map(e=>e.getBoundingClientRect()).filter(b=>b.width>0);
+      return {height:r.height,overflow:el.scrollWidth-el.clientWidth,
+        overlap:visible.some((b,i)=>visible.slice(i+1).some(t=>Math.min(b.right,t.right)>Math.max(b.left,t.left)+1)),
+        centers:visible.map(b=>Math.abs((b.top+b.bottom-r.top-r.bottom)/2))};
+    });
+    if (width>=1024) expect(await page.locator('#heading').evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
+    expect(rects.height).toBeLessThanOrEqual(56);
+    expect(rects.overflow).toBeLessThanOrEqual(1);
+    expect(rects.overlap).toBe(false);
+    expect(Math.max(...rects.centers)).toBeLessThan(2);
+    expect((await page.locator('#catalog-card').boundingBox())!.y).toBeLessThanOrEqual(68);
+  }
+  await page.locator('#more').click();
+  await page.locator('header [data-action=log]').click();
+  await expect(page.locator('#log')).toBeVisible();
+  await expect(page.locator('#extras')).toBeHidden();
 });
