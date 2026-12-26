@@ -802,7 +802,10 @@ async function apiRequest(path, options={}) {
   const response = await fetch(path, {headers:{'Content-Type':'application/json',...(options.headers||{})},credentials:'include',...options});
   let body={};
   try { body=await response.json(); } catch {}
-  if (!response.ok) throw Error(body.error || `请求失败（${response.status}）`);
+  if (!response.ok) {
+    const message=body.error || (response.status===404 && path.startsWith('/api/') ? '请先在本地启动服务：pnpm server' : `请求失败（${response.status}）`);
+    const error=Error(message); error.status=response.status; throw error;
+  }
   return body;
 }
 
