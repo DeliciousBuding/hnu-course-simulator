@@ -309,7 +309,7 @@ SOFTWARE.
         <div class="account-actions">
           <button id="account-login" type="button" class="primary">登录湖大账户</button>
           <a class="control" href="https://cas.hnu.edu.cn/cas/login?service=http://hdjw.hnu.edu.cn/gld/sso.jsp" target="_blank" rel="noopener noreferrer">打开统一认证</a>
-          <span class="tag">学号密码</span><span class="tag">短信验证</span><span class="tag">扫码登录</span>
+          <span class="tag">学号密码</span><span class="tag">短信双因子</span><span class="tag">统一认证</span>
           <button id="profile-example" type="button">查看示例档案</button>
           <label class="control" for="profile-file">导入学习档案</label>
           <input id="profile-file" type="file" accept=".json" hidden>
@@ -317,7 +317,7 @@ SOFTWARE.
         <div class="account-note">本地服务只在内存处理登录，不写入密码、验证码或 Cookie 文件。</div>
       </div>
       <div id="account-dashboard" hidden>
-        <div class="split"><strong id="account-name"></strong><div class="account-actions"><button id="profile-import-again" type="button">导入档案</button><button id="profile-clear" type="button" class="danger">退出档案</button></div></div>
+        <div class="split"><strong id="account-name"></strong><div class="account-actions"><button id="profile-import-again" type="button">导入档案</button><button id="profile-clear" type="button">退出档案</button><button id="account-logout" type="button" class="danger">退出账户</button></div></div>
         <div class="account-summary">
           <div class="account-stat"><strong id="earned-credit">0</strong><span>已获学分</span></div>
           <div class="account-stat"><strong id="required-credit">0</strong><span>毕业要求</span></div>
@@ -1377,6 +1377,13 @@ $('profile-example').onclick=()=>setProfile(defaultProfile());
 $('profile-file').onchange=e=>importProfileFile(e.target.files[0]);
 $('profile-import-again').onclick=()=>{ $('profile-file').value=''; $('profile-file').click(); };
 $('profile-clear').onclick=()=>confirmAction('退出学习档案','只会移除本机保存的档案，不会影响练习记录。',clearProfile);
+async function logoutAccount() {
+  try { await apiRequest('/api/auth/logout',{method:'POST',body:'{}'}); }
+  catch (error) { notify(error.message || '退出账户失败','error'); return; }
+  $('account-password').value=''; $('account-tfa-code').value='';
+  clearProfile(); notify('已退出湖大账户','success');
+}
+$('account-logout').onclick=logoutAccount;
 $('account-login').onclick=()=>{ $('account-login-error').hidden=true; $('account-tfa').hidden=true; $('account-login-dialog').showModal(); };
 $('account-login-form').onsubmit=e=>{ e.preventDefault(); loginAccount(); };
 $('account-tfa-send').onclick=sendTfa;
