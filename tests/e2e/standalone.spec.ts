@@ -44,7 +44,6 @@ test('粘贴 Excel、单双周、冲突过滤、导出和重复导入',async ({p
   await page.locator('[data-action=import]').click();
   const text='课程编码\t课程名称\t学分\t上课时间\nA01\t已有甲\t3\t1-16双周 星期一 1-2\nA02\t已有乙\t2\t周三第0506节第(1-8单)周';
   await page.locator('#import-text').fill(text);
-  await page.locator('#inspect').click();
   await expect(page.locator('#preview')).toContainText('合计 5 学分');
   await page.locator('#apply').click();
   await page.locator('#enter').click();
@@ -75,11 +74,9 @@ test('CSV 拆学时去重、按通知单导入、错误输入整体拒绝',async
   await page.locator('#apply').click();
   await page.locator('[data-action=import]').click();
   await page.locator('#import-text').fill('DEMO102-01\ninvalid');
-  await page.locator('#inspect').click();
   await expect(page.locator('#apply')).toBeDisabled();
   await expect(page.locator('#preview')).toContainText('第 2 条');
   await page.locator('#import-text').fill('DEMO102-01');
-  await page.locator('#inspect').click();
   await page.locator('#apply').click();
   await expect(page.locator('#entry-selected')).toContainText('已选 3 门 · 9 学分');
 });

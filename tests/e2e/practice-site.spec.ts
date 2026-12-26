@@ -5,7 +5,11 @@ const first = (page:Page) => page.locator('#candidates button').first();
 async function enter(page: Page, mode='normal') {
   await page.goto('/hnu-course-simulator/');
   await expect(page.locator('#workspace')).toBeHidden();
-  await page.locator('#entry-mode').selectOption(mode);
+  if (mode!=='normal') {
+    await page.locator('[data-action=settings]').click();
+    await page.locator('#entry-mode').selectOption(mode);
+    await page.getByRole('button',{name:'完成'}).click();
+  }
   await page.locator('#enter').click();
   await expect(first(page)).toBeVisible();
 }
@@ -41,7 +45,7 @@ test('三种场景入口、六个分类、翻页、筛选和重置', async ({pag
   await expect(page.locator('#candidates')).toContainText('C++');
   await page.getByRole('button',{name:'重置'}).click();
   await expect(page.locator('#candidates tr')).toHaveCount(100);
-  await page.getByRole('button',{name:'切换选课轮次'}).click();
+  await page.getByRole('button',{name:'返回轮次'}).click();
   await expect(page.locator('#entry')).toBeVisible();
 });
 
@@ -96,7 +100,8 @@ for (const [mode,expected,msg] of [
 
 test('用户数据隔离，预置、清空和切换轮次保留正确状态',async ({browser,page})=>{
   await enter(page);
-  await page.locator('#workspace [data-action=preset]').click();
+  await page.locator('[data-action=settings]').click();
+  await page.locator('#settings [data-action=preset]').click();
   await expect(page.locator('#enrolled button')).toHaveCount(5);
   const other=await browser.newPage();
   await other.goto(page.url());

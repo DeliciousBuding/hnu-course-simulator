@@ -43,10 +43,8 @@ h2{font-size:16px;display:flex;align-items:center;gap:8px}
 h2:before{content:"";background:var(--blue);height:16px;width:4px;border-radius:1px}
 h3{font-size:15px}
 #entry{max-width:1200px;margin:36px auto;padding:0 18px}
-#entry .toolbar{padding:16px 18px;gap:12px}
-#entry .scroll{margin:0 18px}
+#entry .scroll{margin:16px 18px 18px}
 #entry td{padding:16px 12px}
-#entry .actions{padding:12px 18px 18px}
 #entry .intro{margin-bottom:17px}
 #entry h1{font-size:23px}
 #entry p{margin-top:6px}
@@ -169,14 +167,13 @@ dialog button.close{border:0;color:var(--dim);padding:2px 6px;font-size:20px}
   <div class="actions">
     <span class="pill" id="meta-info"></span>
     <button data-action="import">导入已选课</button>
-    <button data-action="export">导出已选</button>
-    <button data-action="log">演练记录</button>
-    <a id="download" class="control">下载单文件</a>
+    <button data-action="settings">练习设置</button>
+    <a id="download" class="control">下载离线版</a>
   </div>
 </header>
 <main id="entry">
   <div class="split intro">
-    <div><h1>选课轮次</h1><p class="muted">选择本次演练的场景，再进入选课。练习记录只保存在当前浏览器。</p></div>
+    <div><h1>选课轮次</h1><p class="muted">直接点「进入选课」就能练习。已有课表可以先导入。</p></div>
     <span class="tag" id="entry-selected"></span>
   </div>
   <section class="modes" aria-label="演练场景">
@@ -185,36 +182,25 @@ dialog button.close{border:0;color:var(--dim);padding:2px 6px;font-size:20px}
     <button data-mode="super"><strong>超级模拟 <span class="tag warn">高峰体验</span></strong><span>随机遇到卡顿、无响应、丢包，甚至选上却没收到回执。</span></button>
   </section>
   <section class="card">
-    <div class="section-title"><h2>可选轮次</h2><span class="muted">共 1 个轮次</span></div>
-    <div class="toolbar">
-      <label>演练模式<select id="entry-mode"></select></label>
-      <label>学分上限<input type="number" id="entry-limit" value="26.5" min="6" max="40" step="0.5" style="width:80px"></label>
-      <label><input type="checkbox" id="lock-entry">进入后倒计时 10 秒</label>
-    </div>
+    <div class="section-title"><h2>当前轮次</h2><label><input type="checkbox" id="lock-entry">开抢前倒计时 10 秒</label></div>
     <div class="scroll">
       <table><thead><tr><th>学年学期</th><th>选课名称</th><th>选课时间</th><th>操作</th></tr></thead>
         <tbody><tr><td id="term"></td><td id="batch-title"></td><td title="模拟练习 · 全天开放">模拟练习 · 全天开放</td><td><button id="enter" class="primary">进入选课</button></td></tr></tbody>
       </table>
     </div>
-    <div class="actions">
-      <button data-action="preset">预置 5 门课</button>
-      <button data-action="rules">选课规则</button>
-      <button data-action="reset" class="danger">清空练习</button>
-    </div>
   </section>
-  <p class="hint" id="mode-help"></p>
   <div class="split bottom"><small id="source-note"></small><small>非官方练习工具 · 不连接教务系统</small></div>
 </main>
 
 <main id="workspace" hidden>
   <div class="tools card">
-    <label>场景<select id="scenario-select"></select></label>
-    <label>学分上限<input type="number" id="limit" min="6" max="40" step="0.5"></label>
+    <span id="mode-name" class="tag"></span>
     <button data-action="countdown">10s 倒计时</button>
     <span id="countdown" class="pill" hidden></span>
     <span class="tag" id="stats"></span>
     <div class="actions">
-      <button data-action="preset">预置 5 门课</button>
+      <button data-action="log">演练记录</button>
+      <button data-action="export">导出已选</button>
       <button data-action="refresh" class="primary" id="refresh">刷新结果</button>
       <button data-action="reset" class="danger">清空</button>
     </div>
@@ -224,8 +210,7 @@ dialog button.close{border:0;color:var(--dim);padding:2px 6px;font-size:20px}
       <nav id="tabs" aria-label="选课分类"></nav>
       <div class="actions">
         <button id="full-screen">全屏显示</button>
-        <button data-action="back">切换选课轮次</button>
-        <button data-action="back" class="danger">安全退出选课</button>
+        <button data-action="back" class="danger">返回轮次</button>
       </div>
     </div>
     <form id="filters">
@@ -272,14 +257,24 @@ dialog button.close{border:0;color:var(--dim);padding:2px 6px;font-size:20px}
   </div>
 </main>
 
+<dialog id="settings">
+  <div class="section-title"><h2>练习设置</h2><button class="close" aria-label="关闭" data-action="close">×</button></div>
+  <div class="content">
+    <label>练习场景<select id="entry-mode"></select></label>
+    <p class="muted" id="mode-help"></p>
+    <label>学分上限<input type="number" id="entry-limit" value="26.5" min="6" max="40" step="0.5" style="width:80px"></label>
+    <div class="actions"><button data-action="preset">预置 5 门课</button><button data-action="rules">选课规则</button></div>
+  </div>
+  <footer><button data-action="close" class="primary">完成</button></footer>
+</dialog>
 <dialog id="import">
   <div class="section-title"><h2>导入已有课程</h2><button class="close" aria-label="关闭" data-action="close">×</button></div>
   <div class="content">
-    <p>每行粘贴一个通知单号，或从 Excel 复制带表头的已选课表。也可以读取 CSV、TXT 或本站导出的已选 JSON。</p>
+    <p>粘贴通知单号，每行一个。也可以直接从 Excel 复制带表头的已选课程，或选择已导出的课表文件。</p>
     <small>清单外的课程请提供课程编码、课程名称、学分和上课时间。时间可留空，待定课程只计学分。</small>
     <input id="import-file" type="file" accept=".csv,.txt,.tsv,.json" aria-label="读取已选文件">
     <textarea id="import-text" spellcheck="false" placeholder="课程编码,课程名称,学分,上课时间&#10;MY101,已有课程,2,1-16周 星期二 3-4"></textarea>
-    <div class="actions"><button id="fill-example">填入示例</button><button id="inspect">检查并预览</button></div>
+    <div class="actions"><button id="fill-example">填入示例</button></div>
     <div id="preview" role="status"></div>
     <small>只追加新记录。相同通知单号会去重，导入的时间和学分将参与后续选课检查。</small>
   </div>
@@ -554,10 +549,12 @@ let tab = labels[0], page = 1, query = new URLSearchParams();
 let inFlight = null, unconfirmed = false;
 function stats() {
   const summary = '已选 ' + state.enrolled.length + ' 门 · ' + creditTotal() + ' 学分';
-  $('stats').textContent = $('entry-selected').textContent = summary;
+  $('stats').textContent = summary;
+  $('entry-selected').textContent = modes[state.scenario][0]+' · '+summary;
   $('total').textContent = '已选课程（总学分 ' + creditTotal() + '）';
-  $('entry-mode').value = $('scenario-select').value = state.scenario;
-  $('entry-limit').value = $('limit').value = state.maxCredits;
+  $('entry-mode').value = state.scenario;
+  $('mode-name').textContent = modes[state.scenario][0];
+  $('entry-limit').value = state.maxCredits;
   $('mode-help').textContent = modes[state.scenario][1];
   document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed',b.dataset.mode===state.scenario));
 }
@@ -915,8 +912,7 @@ function inspectImport() {
     plan=[]; $('preview').className='error'; $('preview').textContent=e.message;
   }
 }
-$('inspect').onclick=inspectImport;
-$('import-text').oninput=invalidatePreview;
+$('import-text').oninput=()=>{ if ($('import-text').value.trim()) inspectImport(); else invalidatePreview(); };
 $('fill-example').onclick=()=>{
   $('import-text').value='课程编码,课程名称,学分,上课时间\nMY101,已有课程,2,1-16周 星期一 1-2';
   inspectImport();
@@ -1008,11 +1004,12 @@ document.addEventListener('click',event=>{
   if (btn.dataset.mode) { mode(btn.dataset.mode); return; }
   switch (btn.dataset.action) {
     case 'close': btn.closest('dialog').close(); break;
+    case 'settings': if (!pending()) $('settings').showModal(); break;
     case 'rules': $('rules').showModal(); break;
-    case 'import': if (!pending()) { invalidatePreview(); $('import-file').value=''; $('import').showModal(); } break;
+    case 'import': if (!pending()) { invalidatePreview(); $('import-file').value=''; $('import-text').value=''; $('import').showModal(); } break;
     case 'export': if (!pending()) exportSelected(); break;
     case 'log': showLog(); break;
-    case 'preset': preset(); break;
+    case 'preset': $('settings').close(); preset(); break;
     case 'countdown': if (!pending()) countdown(); break;
     case 'refresh': refresh(); break;
     case 'reset': reset(); break;
@@ -1033,11 +1030,12 @@ for (const name of labels) {
   button.setAttribute('role','tab'); button.onclick=()=>setTab(name);
   $('tabs').append(button);
 }
-for (const id of ['entry-mode','scenario-select']) {
+{
+  const id='entry-mode';
   for (const [value,[name]] of Object.entries(modes)) $(id).add(new Option(name,value));
   $(id).onchange=()=>mode($(id).value);
 }
-for (const id of ['entry-limit','limit']) $(id).onchange=()=>{ if (pending()) stats(); else setLimit($(id)); };
+$('entry-limit').onchange=()=>setLimit($('entry-limit'));
 const filters=$('filters');
 DAY_CN.forEach((d,i)=>{ if (i) filters.elements.skxq.add(new Option(d,i)); });
 for (let i=1;i<=12;i++) {
@@ -1071,8 +1069,8 @@ $('next').onclick=()=>{ page++; drawCandidates(); $('tableDivWarp').scrollTop=0;
 $('size').onchange=()=>{ page=1; drawCandidates(); };
 $('pageNumber').onchange=e=>{ page=Math.trunc(+e.target.value)||1; drawCandidates(); };
 $('term').textContent=term; $('batch-title').textContent=title;
-$('meta-info').textContent=(embedded?'本地清单':'示例课程')+' · '+courses.length+' 条';
-$('source-note').textContent=embedded?'使用本地导入的学期清单，余量为模拟值。':'当前使用虚构的示例课程，不能作为真实开课依据。';
+$('meta-info').textContent=(embedded?'本学期':'示例课程')+' · '+courses.length+' 条';
+$('source-note').textContent=embedded?'课程来自学期参考清单，余量和选课结果均为模拟。':'当前使用虚构的示例课程，不能作为真实开课依据。';
 $('download').hidden=location.protocol==='file:';
 $('download').href=location.href.split('#')[0];
 $('download').download='hnu-选课模拟器-'+term+'.html';

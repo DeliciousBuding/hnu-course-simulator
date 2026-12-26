@@ -1,6 +1,11 @@
-name: Publish example to Pages
+name: Publish simulator to Pages
 on:
   workflow_dispatch:
+    inputs:
+      sha256:
+        description: SHA-256 of the locally verified HTML
+        required: true
+        type: string
 permissions:
   contents: read
   pages: write
@@ -22,12 +27,26 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Stage the single public HTML
+      - name: Build only the requested HTML
+        env:
+          PART1: ${{ secrets.PAGES_CATALOG_1 }}
+          PART2: ${{ secrets.PAGES_CATALOG_2 }}
+          PART3: ${{ secrets.PAGES_CATALOG_3 }}
+          PART4: ${{ secrets.PAGES_CATALOG_4 }}
+          EXPECTED: ${{ inputs.sha256 }}
         run: |
           node scripts/check-public-hygiene.mjs
+          node --input-type=module <<'NODE'
+          import { brotliDecompressSync } from 'node:zlib';
+          import { writeFileSync } from 'node:fs';
+          const encoded = [1,2,3,4].map(n => process.env['PART'+n]).join('');
+          if (!encoded) throw Error('Missing temporary catalog');
+          writeFileSync(process.env.RUNNER_TEMP + '/catalog.json', brotliDecompressSync(Buffer.from(encoded, 'base64')));
+          NODE
+          node scripts/build-standalone.mjs --catalog "$RUNNER_TEMP/catalog.json"
           mkdir public
-          cp index.html public/index.html
-          sha256sum public/index.html
+          cp .local/*.html public/index.html
+          test "$(sha256sum public/index.html | cut -d' ' -f1)" = "$EXPECTED"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
