@@ -81,6 +81,7 @@ nav button[aria-selected=true]{box-shadow:inset 0 -3px var(--blue);background:#f
 .tabbar .actions{padding:5px 12px}
 #filters{padding:9px 13px;display:grid;gap:7px;font-size:13px}
 #filters .row{gap:8px 14px}
+#capacity-note{color:#805018;background:#fff6e5;border-radius:4px;padding:3px 8px}
 #filters input[type=text]{width:148px}
 input[type=checkbox]{margin:0;width:15px;height:15px;accent-color:var(--blue)}
 .scroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
@@ -262,9 +263,9 @@ SOFTWARE.
     <span class="tag" id="entry-selected"></span>
   </div>
   <section class="modes" aria-label="演练场景">
-    <button data-mode="normal"><strong>正常选课</strong><span>熟悉查询、选课、退选和课表核对流程。</span></button>
-    <button data-mode="rush"><strong>热门抢课</strong><span>大部分课程已满，余量不定时变化，练习捡漏。</span></button>
-    <button data-mode="super"><strong>超级模拟 <span class="tag warn">高峰体验</span></strong><span>随机遇到卡顿、无响应、丢包，甚至选上却没收到回执。</span></button>
+    <button data-mode="normal"><strong>正常选课</strong><span>练习查课、选课和退选。模拟名额不会自行变化。</span></button>
+    <button data-mode="rush"><strong>热门抢课</strong><span>大部分课堂开局就满了。名额会变化，点「查询」练习捡漏。</span></button>
+    <button data-mode="super"><strong>超级模拟 <span class="tag warn">高峰体验</span></strong><span>名额与正常模式相同，随机卡顿、丢包或无响应。超时后点「刷新结果」。</span></button>
   </section>
   <section class="card">
     <div class="section-title"><h2>当前轮次</h2><label><input type="checkbox" id="lock-entry">开抢前倒计时 10 秒</label></div>
@@ -297,16 +298,17 @@ SOFTWARE.
       </div>
       <div class="split">
         <div class="row">
-          <label><input name="sfym" type="checkbox" value="true">过滤已满课程</label>
+          <label><input name="sfym" type="checkbox" value="true">隐藏模拟已满的课堂</label>
           <label><input name="sfct" type="checkbox" value="true" checked>过滤冲突课程</label>
           <label class="muted"><input type="checkbox" disabled>过滤限选课程（无资格数据）</label>
+          <small id="capacity-note">模拟余量为 0 只表示练习中已满，实际名额请看教务系统。</small>
         </div>
         <button type="button" data-action="rules">选课规则</button>
       </div>
     </form>
     <div id="tableDivWarp" class="scroll">
       <table class="pin" id="dataView">
-        <thead><tr><th>通知单编号</th><th>课程编号</th><th>课程名称</th><th>上课班级</th><th>课程备注</th><th>学分</th><th>上课教师</th><th>上课时间</th><th>上课地点</th><th>上课校区</th><th>剩余容量</th><th>时间冲突</th><th>操作</th></tr></thead>
+        <thead><tr><th>通知单编号</th><th>课程编号</th><th>课程名称</th><th>上课班级</th><th>课程备注</th><th>学分</th><th>上课教师</th><th>上课时间</th><th>上课地点</th><th>上课校区</th><th aria-describedby="capacity-note">模拟余量</th><th>时间冲突</th><th>操作</th></tr></thead>
         <tbody id="candidates"></tbody>
       </table>
     </div>
@@ -362,7 +364,7 @@ SOFTWARE.
   <div class="section-title"><h2>模拟选课规则</h2><button class="close" aria-label="关闭" data-action="close">×</button></div>
   <div class="content">
     <p>本工具由学生独立维护，未接入学校教务系统。练习不会选上或退掉真实课程，请到学校教务系统确认正式结果。</p>
-    <p>课程余量和系统故障均为本地模拟。正常模式按余量、时间冲突和学分上限判断，拆分授课的同一课程编码按最高学分计一次。</p>
+    <p>模拟余量由练习模式生成，不是教务系统的实时数据。显示 0 只表示本次练习中已满。选课还会检查时段冲突和学分上限，同一课程编码按最高学分计一次。</p>
     <p>星期、节次和教学周同时重叠才算时间冲突。尚未公布的时段无法判定，请自行核对。通选细分和个人限选资格不在清单内。</p>
     <p>超级模拟会随机出现高峰卡顿、点击无响应、排队失败、请求丢包或回执丢失。没看到成功提示时，先刷新结果核对。演练记录可查看实际发生了什么。</p>
     <p>预置会替换已选表。清空会结束倒计时并删除当前练习记录。无痕模式或禁用本地存储可能导致记录无法保留。</p>
@@ -383,9 +385,9 @@ const $ = id => document.getElementById(id);
 const labels = ['主修选课','四史、创新创业、二外选课','通识选修课','方案外选课','重修选课','辅修选课'];
 const DAY_CN = ['','星期一','星期二','星期三','星期四','星期五','星期六','星期日'];
 const modes = {
-  normal: ['正常选课', '按余量、上课时间和学分上限判断。可以先导入已有课程，也可以空课表开始。'],
-  rush: ['热门抢课', '余量大幅减少，每隔一段时间会出现新名额，点击查询更新列表。'],
-  super: ['超级模拟', '每次选课随机遇到卡顿、丢包、无响应或正常返回。结果不明确时先核对已选课表。'],
+  normal: ['正常选课', '模拟余量只随你的选退课变化。选课时还会检查时间冲突和学分上限。'],
+  rush: ['热门抢课', '初始模拟余量较少，练习中随机增减。点「查询」查看最新模拟名额。'],
+  super: ['超级模拟', '初始模拟余量与正常模式相同。遇到卡顿、丢包或无响应时，点「刷新结果」核对是否选上。'],
   slow: ['高峰卡顿', '选课请求延迟 1.5 秒处理，按钮会显示加载状态。'],
   silent: ['点击无响应', '点击没有任何反馈，也不会新增课程。演练记录里可以检查点击是否发生。'],
   reject: ['排队后失败', '转圈等待后，系统会提示本次选课失败，不会占用名额。'],
@@ -649,7 +651,9 @@ function drawCandidates() {
     cell(row,c.id); cell(row,c.code); cell(row,c.name,'clamp'); cell(row,c.openClass,'clamp');
     cell(row,c.note,'clamp'); cell(row,c.credit); cell(row,c.teacher,'clamp');
     cell(row,fmtSksj(c.slots)||'待定','multiline'); cell(row,c.place||'待定','clamp'); cell(row,c.campus||'待定');
-    cell(row,remainOf(c));
+    const seats=remainOf(c);
+    const capacity=cell(row,seats);
+    capacity.title = $('capacity-note').textContent;
     const conflict = conflictName(c);
     cell(row,conflict ? '与“'+conflict+'”冲突' : '', 'conflict');
     if (state.enrolled.includes(c.id)) action(row,'退课','danger',() => drop(c));
@@ -748,7 +752,7 @@ function setLimit(input) {
 function decline(c) {
   if (state.countdownEndsAt>Date.now()) return '选课尚未开始，请等待倒计时结束。';
   if (state.enrolled.includes(c.id)) return '已选过该课堂。';
-  if (remainOf(c)<=0) return '此课堂选课人数已满。';
+  if (remainOf(c)<=0) return '本次练习的模拟名额已满，实际名额请看教务系统。';
   const conflict = conflictName(c);
   if (conflict) return '与“'+conflict+'”冲突。';
   if (state.scenario==='credit-cap' || creditTotal([...state.enrolled,c.id])>state.maxCredits) return '超过当前学分上限。';
@@ -1154,7 +1158,7 @@ $('size').onchange=()=>{ page=1; drawCandidates(); };
 $('pageNumber').onchange=e=>{ page=Math.trunc(+e.target.value)||1; drawCandidates(); };
 $('term').textContent=term; $('batch-title').textContent=title;
 $('meta-info').textContent=(embedded?'本学期':'示例课程')+' · '+courses.length+' 条';
-$('source-note').textContent=embedded?'课程来自学期参考清单，余量和选课结果均为模拟。':'当前使用虚构的示例课程，不能作为真实开课依据。';
+$('source-note').textContent=embedded?'课程来自学期参考清单。所有模式的余量均为模拟，0 不代表真实课堂已满。':'当前使用虚构的示例课程，不能作为真实开课依据。';
 $('download').hidden=location.protocol==='file:';
 $('download').href=location.href.split('#')[0];
 $('download').download='hnu-选课模拟器-'+term+'.html';

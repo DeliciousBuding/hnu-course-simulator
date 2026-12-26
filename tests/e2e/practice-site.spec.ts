@@ -170,3 +170,25 @@ test('进入练习后只有一行顶栏，窄屏的更多菜单可以使用',asy
   await expect(page.locator('#log')).toBeVisible();
   await expect(page.locator('#extras')).toBeHidden();
 });
+
+test('模拟余量为零时拒选且可以过滤，热门模式与正常模式的初始余量不同',async ({page})=>{
+  await enter(page);
+  const seats = () => page.locator('#candidates tr').evaluateAll(rows =>
+    rows.map(row=>Number(row.querySelectorAll('td')[10]!.textContent)));
+  const initial=await seats();
+  const full=initial.indexOf(0);
+  expect(full).toBeGreaterThanOrEqual(0);
+  await page.locator('#candidates tr').nth(full).getByRole('button').click();
+  await expect(page.locator('#message')).toContainText('模拟名额已满');
+  await expect(page.locator('#enrolled button')).toHaveCount(0);
+  await page.locator('[name=sfym]').check();
+  await page.locator('[type=submit]').click();
+  expect(await seats()).not.toContain(0);
+  for (const mode of ['super','rush']) {
+    await page.locator('[data-action=settings]').click();
+    await page.locator('#entry-mode').selectOption(mode);
+    await page.getByRole('button',{name:'完成'}).click();
+    if (mode==='super') expect(await seats()).toEqual(initial);
+    else expect((await seats()).filter(n=>!n).length).toBeGreaterThan(initial.filter(n=>!n).length);
+  }
+});
