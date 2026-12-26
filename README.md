@@ -24,6 +24,28 @@ MY102,示例课程乙,3,1-16双周 星期四 5-6
 
 预览列出新增、重复、冲突和时间待定的记录。确认后合并到当前已选课表。时间待定的记录只计学分。导入失败时整批不写入。导出已选 JSON 可以换设备恢复，不要公开自己的备份。
 
+## 学习档案
+
+入口页支持导入本地 JSON 学习档案，页面会展示毕业学分进度、培养计划和本学期推荐课程。格式如下：
+
+```json
+{
+  "name": "湖大同学",
+  "studentId": "2024******",
+  "major": "计算机科学与技术",
+  "cohort": 2024,
+  "earnedCredits": 58.5,
+  "requiredCredits": 165,
+  "termCredits": 0,
+  "termLimit": 26.5,
+  "plan": [
+    {"name": "专业核心", "earned": 12, "required": 20}
+  ]
+}
+```
+
+统一认证会在湖南大学页面完成。模拟器只接收用户主动选择的档案文件，不接触账号密码、短信验证码或登录 Cookie。
+
 ## 反馈与贡献
 
 遇到问题时，先[搜索已有反馈](https://github.com/DeliciousBuding/hnu-course-simulator/issues)。找不到相同情况，可以[新建 Issue](https://github.com/DeliciousBuding/hnu-course-simulator/issues/new/choose)。请用虚构课程复现，别把个人课表、学号、真实课程文件或带数据的 HTML 发到公开区。发现隐私泄露或安全问题，请走[私密报告](https://github.com/DeliciousBuding/hnu-course-simulator/security/advisories/new)。

@@ -14,9 +14,16 @@ if (values.catalog) {
     throw Error('无效的学期或课程清单');
   }
   const ids = new Set();
-  for (const c of data.courses) {
-    if (!c.id || ids.has(c.id) || !c.code || !c.name || !c.tab || !Number.isFinite(c.credit) || !Array.isArray(c.slots)) {
-      throw Error('发现重复通知单号或无效课程记录');
+  for (const [index,c] of data.courses.entries()) {
+    const validSlots = Array.isArray(c.slots) && c.slots.every(slot =>
+      slot && Number.isInteger(slot.day) && slot.day >= 1 && slot.day <= 7 &&
+      Number.isInteger(slot.period) && slot.period >= 1 && slot.period <= 12 &&
+      Array.isArray(slot.weeks) && slot.weeks.length > 0 &&
+      slot.weeks.every(week => Number.isInteger(week) && week >= 1 && week <= 53)
+    );
+    const validStrings = ['id','code','name','tab'].every(key => typeof c[key] === 'string' && c[key].trim());
+    if (!validStrings || ids.has(c.id) || !Number.isFinite(c.credit) || c.credit < 0 || c.credit > 40 || !validSlots) {
+      throw Error(`第 ${index + 1} 条课程记录无效或通知单号重复`);
     }
     ids.add(c.id);
   }

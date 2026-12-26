@@ -48,6 +48,8 @@ def parse_weeks(text: str) -> list[int]:
             continue
         start = int(match[1])
         end = int(match[2] or start)
+        if start < 1 or end > 53 or start > end:
+            continue
         parity = match[3]
         if parity and start % 2 != int(parity == "单"):
             start += 1
@@ -140,7 +142,7 @@ def detect_header_row(path: Path) -> int:
     return 1
 
 
-def import_catalog(excel_path: Path, out_path: Path, term: str) -> dict:
+def import_catalog(excel_path: Path, out_path: Path, term: str, fail_on_unparsed: bool = False) -> dict:
     header_row = detect_header_row(excel_path)
     df = pd.read_excel(excel_path, header=header_row)
 
@@ -148,6 +150,7 @@ def import_catalog(excel_path: Path, out_path: Path, term: str) -> dict:
     tab_counts: Counter[str] = Counter()
     campus_counts: Counter[str] = Counter()
     seen_ids: set[str] = set()
+    unparsed: list[dict[str, str]] = []
 
     for _, row in df.iterrows():
         notice_id = clean_str(row.get("通知单号"))
@@ -170,6 +173,8 @@ def import_catalog(excel_path: Path, out_path: Path, term: str) -> dict:
 
         raw_tp = clean_str(row.get("开课时间地点"))
         slots, place = parse_time_place(raw_tp)
+        if raw_tp and not slots:
+            unparsed.append({"id": notice_id, "name": name, "raw": raw_tp})
         campus = campus_of(place) if place else ""
 
         # 学时拆分标记：仅当通知单类别为「指导」或仅有指导学时时标 '2'；普通为 'null'
@@ -202,6 +207,9 @@ def import_catalog(excel_path: Path, out_path: Path, term: str) -> dict:
 
     if not courses:
         raise ValueError('未找到有效课程，请检查通知单号、课程编码和课程名称列')
+    if fail_on_unparsed and unparsed:
+        preview = "；".join(f"{item['id']} {item['name']}" for item in unparsed[:5])
+        raise ValueError(f"有 {len(unparsed)} 条课程时间未解析：{preview}")
     payload = {
         "term": term,
         "count": len(courses),
@@ -216,6 +224,7 @@ def import_catalog(excel_path: Path, out_path: Path, term: str) -> dict:
         "tabs": dict(tab_counts),
         "campuses": dict(campus_counts),
         "bytes": out_path.stat().st_size,
+        "unparsed_time": unparsed,
     }
 
 
@@ -224,6 +233,7 @@ def main() -> None:
     parser.add_argument("excel", help="教务处课程清单 .xls / .xlsx 路径")
     parser.add_argument("--out", default="data/catalog.json", help="输出 JSON 路径")
     parser.add_argument("--term", default="2026-2027-2", help="学期标识")
+    parser.add_argument("--fail-on-unparsed", action="store_true", help="遇到无法解析的课程时间时失败")
     args = parser.parse_args()
 
     repo = Path(__file__).resolve().parent.parent
@@ -231,7 +241,7 @@ def main() -> None:
     if not out_path.is_absolute():
         out_path = repo / out_path
 
-    stats = import_catalog(Path(args.excel), out_path, args.term)
+    stats = import_catalog(Path(args.excel), out_path, args.term, args.fail_on_unparsed)
     print(json.dumps(stats, ensure_ascii=False, indent=2))
 
 

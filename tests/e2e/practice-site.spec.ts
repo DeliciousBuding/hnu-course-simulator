@@ -170,3 +170,15 @@ test('进入练习后只有一行顶栏，窄屏的更多菜单可以使用',asy
   await expect(page.locator('#log')).toBeVisible();
   await expect(page.locator('#extras')).toBeHidden();
 });
+
+test('学习档案面板显示进度和课程建议', async ({page})=>{
+  await page.goto('/hnu-course-simulator/');
+  await page.locator('#profile-example').click();
+  await expect(page.locator('#account-dashboard')).toBeVisible();
+  await expect(page.locator('#account-name')).toContainText('计算机科学与技术');
+  await expect(page.locator('#plan-list li')).toHaveCount(6);
+  await expect(page.locator('#recommend-list li')).toHaveCount(6);
+  await page.locator('#profile-clear').click();
+  await page.locator('#confirm-ok').click();
+  await expect(page.locator('#account-guest')).toBeVisible();
+});

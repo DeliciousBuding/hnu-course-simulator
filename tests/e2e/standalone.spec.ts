@@ -81,6 +81,15 @@ test('CSV 拆学时去重、按通知单导入、错误输入整体拒绝',async
   await expect(page.locator('#entry-selected')).toContainText('已选 3 门 · 9 学分');
 });
 
+test('导入连续节次并拒绝零周次', async ({page})=>{
+  await page.locator('[data-action=import]').click();
+  await page.locator('#import-text').fill('课程编码,课程名称,学分,上课时间\nA01,连续节次,3,1-16周 星期一 050607');
+  await expect(page.locator('#apply')).toBeEnabled();
+  await page.locator('#import-text').fill('课程编码,课程名称,学分,上课时间\nA02,错误周次,3,0周 星期一 1-2');
+  await expect(page.locator('#apply')).toBeDisabled();
+  await expect(page.locator('#preview')).toContainText('教学周格式不正确');
+});
+
 test('离线视口边界、全屏和规则弹窗',async ({page})=>{
   await page.locator('#enter').click();
   await page.getByRole('tab',{name:'通识选修课'}).click();
