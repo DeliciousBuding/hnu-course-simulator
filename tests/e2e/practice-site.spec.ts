@@ -236,6 +236,7 @@ test('超级模拟方案外先空表，提交筛选才加载，刷新、清空�
   await page.locator('#refresh').click();
   await submit.click();
   await expect(rows).toHaveCount(0);
+  await expect(page.locator('[name=kcxx]')).toBeFocused();
   await page.locator('[name=kcxx]').fill('DEMO');
   await expect(rows).toHaveCount(0);
   await page.evaluate(()=>{ Math.random=()=>.04; });

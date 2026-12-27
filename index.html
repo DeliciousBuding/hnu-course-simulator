@@ -49,10 +49,9 @@ header .pill{color:#dcebff;background:#2c63b9}
 .warn{color:var(--orange);background:#fff2dd}
 .muted,small{color:var(--dim)}
 small{font-size:12px}
-.card{background:white;border:1px solid #e4eaf2;box-shadow:0 1px 4px #193c7510;border-radius:7px;min-width:0;overflow:hidden}
+.card{background:white;border:1px solid #e4eaf2;box-shadow:0 1px 4px #0000000f;border-radius:8px;min-width:0;overflow:hidden}
 .section-title{min-height:46px;padding:9px 14px;border-bottom:1px solid var(--line);gap:12px}
-h2{font-size:16px;display:flex;align-items:center;gap:8px}
-h2:before{content:"";background:var(--blue);height:16px;width:4px;border-radius:1px}
+h2{font-size:16px;font-weight:700;color:#333}
 h3{font-size:15px}
 #entry{max-width:1200px;margin:36px auto;padding:0 18px}
 #entry .scroll{margin:16px 18px 18px}
@@ -75,8 +74,9 @@ h3{font-size:15px}
 #countdown{background:#fff1da;color:var(--orange)}
 #catalog-card,#overview section{display:flex;flex-direction:column;min-height:0}
 nav{flex-wrap:nowrap;overflow-x:auto;gap:0;margin-right:auto}
-nav button{height:43px;padding:0 14px;border:0;border-right:1px solid #edf0f5;border-radius:0;color:#5c697e}
-nav button[aria-selected=true]{box-shadow:inset 0 -3px var(--blue);background:#f5f9ff;color:#316bc7;font-weight:600}
+nav button{height:44px;position:relative;padding:0 14px;border:0;border-right:1px solid #edf0f5;border-radius:0;color:#5c697e}
+nav button[aria-selected=true]{color:var(--blue);font-weight:700}
+nav button[aria-selected=true]::after{content:"";position:absolute;inset:auto 12px 0;height:2px;background:currentColor}
 .tabbar{border-bottom:1px solid var(--line);gap:0}
 .tabbar .actions{padding:5px 12px}
 #filters{padding:9px 13px;display:grid;gap:7px;font-size:13px}
@@ -103,7 +103,7 @@ input[type=checkbox]{margin:0;width:15px;height:15px;accent-color:var(--blue)}
 #dataView th:nth-child(12),#dataView td:nth-child(12){border-right:1px solid var(--line)}
 #dataView .seat-count{padding-inline:6px}
 #dataView td.multiline{min-width:0}
-#dataView td.conflict{cursor:help}
+#dataView td.conflict:not(:empty){cursor:help}
 #dataView td.clamp,#dataView td.multiline{cursor:help}
 #dataView td.clamp:focus,#dataView td.multiline:focus,#dataView td.conflict:focus{white-space:pre-line;overflow-wrap:anywhere;background:#eef5ff;outline:1px solid #9dbcee}
 #dataView td:first-child,#dataView th:first-child{padding-inline:6px}
@@ -135,9 +135,9 @@ td.conflict{color:var(--red)}
 #grid td:first-child,#grid th:first-child{background:#f6f8fc;width:70px}
 .block{border-radius:3px;background:#e9f1ff;color:#265ea6;padding:5px 3px;margin:1px;overflow-wrap:anywhere}
 .block.alt{background:#e4f7f0;color:#24785a}
-#message{position:fixed;z-index:15;left:50%;top:72px;transform:translateX(-50%);background:white;box-shadow:0 6px 25px #162d542b;border-radius:5px;padding:12px 22px;border-left:4px solid var(--blue);max-width:92vw}
-#message.error{border-color:var(--red);color:#ac3030}
-#message.success{border-color:#249576;color:#167056}
+#message{position:fixed;z-index:15;left:50%;top:72px;transform:translateX(-50%);background:white;box-shadow:0 6px 25px #162d542b;border-radius:5px;padding:12px 22px;border:1px solid #d1e1fa;max-width:92vw}
+#message.error{background:#fff5f5;border-color:#f6d6d6;color:#ac3030}
+#message.success{background:#f1fcf6;border-color:#c9ecdb;color:#167056}
 .seat-count{min-width:36px;padding:2px 6px;background:none;color:#2b63b4;border:0;text-decoration:underline dotted;text-underline-offset:4px}
 .seat-count.full{color:var(--dim)}
 #seat-detail{white-space:pre-line}
@@ -330,7 +330,7 @@ SOFTWARE.
 <main id="workspace" hidden>
   <section class="card" id="catalog-card">
     <div class="split tabbar">
-      <nav id="tabs" aria-label="选课分类"></nav>
+      <nav id="tabs" role="tablist" aria-label="选课分类"></nav>
       <div class="actions">
         <button id="full-screen">全屏显示</button>
         <button data-action="back" class="danger">返回轮次</button>
@@ -364,7 +364,7 @@ SOFTWARE.
     </div>
     <div class="pager split">
       <div class="actions">
-        <button id="expand">展开</button><span id="count"></span>
+        <button id="expand">展开</button><span id="count" role="status"></span>
         <select id="size" aria-label="每页条数"><option value="100">共100条/页</option><option value="50">共50条/页</option><option value="20">共20条/页</option><option value="10">共10条/页</option></select>
       </div>
       <div class="actions"><button id="prev">上一页</button><span id="pages"></span><button id="next">下一页</button><label>前往<input type="number" id="pageNumber" min="1">页</label></div>
@@ -821,6 +821,7 @@ function resetQuery() {
   const button=form.querySelector('[type=submit]');
   button.disabled=false;
   button.textContent='查询';
+  $('tableDivWarp').removeAttribute('aria-busy');
   query = state.scenario==='super' && tab===labels[3] ? null : new URLSearchParams(new FormData(form));
   page=1;
   $('tableDivWarp').scrollTo(0,0);
@@ -828,7 +829,16 @@ function resetQuery() {
 }
 function setTab(name) {
   tab=name;
-  for (const button of $('tabs').children) button.setAttribute('aria-selected',button.textContent===name);
+  for (const button of $('tabs').children) {
+    const active=button.textContent===name;
+    button.setAttribute('aria-selected',active);
+    if (active) {
+      const nav=$('tabs');
+      const offset=button.getBoundingClientRect().left-nav.getBoundingClientRect().left;
+      if (offset<0) nav.scrollLeft+=offset;
+      else if (offset+button.offsetWidth>nav.clientWidth) nav.scrollLeft+=offset+button.offsetWidth-nav.clientWidth;
+    }
+  }
   $('gg-type').hidden = tab !== labels[2];
   resetQuery();
 }
@@ -1262,7 +1272,7 @@ filters.onsubmit=async e=>{
   if (state.scenario==='super' && tab===labels[3] &&
       !['kcxx','skls','skxq','skjc','endJc','sfym'].some(k=>q.get(k)?.trim()) && q.has('sfct')) {
     resetQuery();
-    notify('请先输入课程、教师或选择筛选条件。');
+    filters.elements.kcxx.focus();
     return;
   }
   const start=q.get('skjc'), end=q.get('endJc');
@@ -1275,8 +1285,10 @@ filters.onsubmit=async e=>{
   if (state.scenario==='super') {
     button.disabled=true;
     button.replaceChildren(element('i',null,'spin'),'查询中');
+    $('tableDivWarp').setAttribute('aria-busy','true');
     await new Promise(r=>setTimeout(r,500+Math.floor(Math.random()*1400)));
     if (ticket!==searchNumber) return;
+    $('tableDivWarp').removeAttribute('aria-busy');
     button.disabled=false;
     button.textContent='查询';
     if (inFlight || unconfirmed) return;
