@@ -85,6 +85,14 @@ nav button[aria-selected=true]::after{content:"";position:absolute;inset:auto 12
 #filters input[type=text]{width:148px}
 input[type=checkbox]{margin:0;width:15px;height:15px;accent-color:var(--blue)}
 .scroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#table-stage{position:relative;display:flex;flex:1;min-height:0}
+#loading{position:absolute;inset:0;z-index:12;background:#ffffffa8;display:grid;place-items:center}
+#loading span{width:min(250px,90%);padding:10px;text-align:center;color:#555;background:white;border:1px solid #ddd}
+#table-stage:not(:has([aria-busy=true])) #loading{display:none}
+#workspace.syncing #overview .scroll{opacity:.45}
+#class-list{display:grid;gap:10px;max-height:40dvh;overflow:auto}
+#class-list label{flex-wrap:nowrap;align-items:flex-start;line-height:1.5}
+#class-list input{margin-top:4px;flex:none}
 #tableDivWarp{margin:0 13px;flex:1;border:1px solid var(--line);border-radius:4px}
 #overview .scroll{flex:1}
 #query-hint{position:sticky;left:0;text-align:center;color:var(--dim);padding:20px 10px;font-size:13px}
@@ -122,6 +130,7 @@ th:last-child,td:last-child{border-right:none}
 td.multiline{white-space:pre-line;min-width:140px}
 td.clamp{max-width:185px;overflow:hidden;text-overflow:ellipsis}
 td.conflict{color:var(--red)}
+#candidates button.drop-link{border:none;background:transparent;color:var(--red);text-decoration:underline}
 .empty{text-align:center!important;color:var(--dim);padding:24px}
 .pager{padding:9px 13px;gap:8px;font-size:13px}
 .pager button,.pager input,.pager select,.tabbar .actions button,#filters button,#filters select,#filters input[type=text]{padding:4px 9px;font-size:13px}
@@ -355,12 +364,15 @@ SOFTWARE.
         <button type="button" data-action="rules">选课规则</button>
       </div>
     </form>
+    <div id="table-stage">
     <div id="tableDivWarp" class="scroll">
       <table class="pin" id="dataView">
         <thead><tr><th>通知单编号</th><th>课程编号</th><th>课程名称</th><th>上课班级</th><th>课程备注</th><th>学分</th><th>上课教师</th><th>上课时间</th><th>上课地点</th><th>上课校区</th><th>时间冲突</th><th aria-describedby="capacity-note">模拟余量</th><th>操作</th></tr></thead>
         <tbody id="candidates"></tbody>
       </table>
       <p id="query-hint" role="status" hidden>方案外课程默认不加载。请输入课程、上课教师或选择筛选条件，再点「查询」。</p>
+    </div>
+    <div id="loading" role="status"><span>正在加载中...</span></div>
     </div>
     <div class="pager split">
       <div class="actions">
@@ -389,13 +401,25 @@ SOFTWARE.
     <p class="muted" id="mode-help"></p>
     <label>学分上限<input type="number" id="entry-limit" value="26.75" min="6" max="40" step="0.25" style="width:86px"></label>
     <small id="limit-note" hidden>本学期一般上限为 26.75 学分，2026 级为 27.50 学分。获批的特殊情况以学校通知为准。</small>
-    <div class="actions"><button data-action="preset">预置 5 门课</button><button data-action="rules">选课规则</button></div>
+    <div class="actions"><button data-action="preset">示例 5 门课</button><button data-action="class">按班级预置</button><button data-action="rules">选课规则</button></div>
   </div>
   <footer><button data-action="close" class="primary">完成</button></footer>
+</dialog>
+<dialog id="classes" aria-labelledby="class-title">
+  <div class="section-title"><h2 id="class-title">按班级预置</h2><button class="close" aria-label="关闭" data-action="close">×</button></div>
+  <div class="content">
+    <label>行政班<input id="class-name" list="class-names" placeholder="输入专业简称和班号" autocomplete="off"></label>
+    <datalist id="class-names"></datalist>
+    <small>按开课名单匹配，含合班。预勾部分有排课的基础、核心和通识必修课。请核对分组和选修课，时间待定的课不会显示在周课表中。</small>
+    <div id="class-list"></div>
+    <div id="class-summary" role="status"></div>
+  </div>
+  <footer><button data-action="close">取消</button><button class="primary" id="class-apply" disabled>合并已选</button></footer>
 </dialog>
 <dialog id="import">
   <div class="section-title"><h2>导入已有课程</h2><button class="close" aria-label="关闭" data-action="close">×</button></div>
   <div class="content">
+    <div><button data-action="class">按班级预置</button></div>
     <p>粘贴通知单号，每行一个。也可以直接从 Excel 复制带表头的已选课程，或选择已导出的课表文件。</p>
     <small>清单外的课程请提供课程编码、课程名称、学分和上课时间。时间可留空，待定课程只计学分。</small>
     <input id="import-file" type="file" accept=".csv,.txt,.tsv,.json" aria-label="读取已选文件">
@@ -421,9 +445,9 @@ SOFTWARE.
   <div class="content">
     <p>本工具由学生独立维护，未接入学校教务系统。练习不会选上或退掉真实课程，请到学校教务系统确认正式结果。</p>
     <p>有参考容量的课堂按容量减已选人数计算，最低为 0。缺失容量时按同类课堂估算，样本不足时模拟生成。热门抢课和超级模拟还会模拟其他同学选退课。点击余量数字可以查看来源。选课还会检查时段冲突和学分上限，同一课程编码按最高学分计一次。</p>
-    <p>星期、节次和教学周同时重叠才算时间冲突。尚未公布的时段无法判定，请自行核对。通选细分和个人限选资格不在清单内。</p>
+    <p>星期、节次和教学周同时重叠才算时间冲突。尚未公布的时段无法判定，请自行核对。重修按上课班级中的重修标记展示。辅修为模拟范围，通选细分和个人限选资格不在清单内。</p>
     <p>超级模拟中，方案外课程需手动查询。排队时名额可能被选完，也可能遇到卡顿、查询超时、点击无响应或回执丢失。没看到成功提示时，先刷新结果核对。演练记录可查看实际发生了什么。</p>
-    <p>预置会替换已选表。清空会结束倒计时并删除当前练习记录。无痕模式或禁用本地存储可能导致记录无法保留。</p>
+    <p>示例 5 门课会替换已选表，按班级预置只追加勾选的课堂。清空会结束倒计时并删除当前练习记录。无痕模式或禁用本地存储可能导致记录无法保留。</p>
   </div>
   <footer><button data-action="close" class="primary">知道了</button></footer>
 </dialog>
@@ -471,7 +495,7 @@ function demoCatalog() {
     rows.push({ id:code + '-01', code, name, tab:labels[group], category:group ? '选修' : '专业核心',
       teacher:'示例教师' + (n % 16 + 1), credit:n < 2 ? 5 : 2 + n % 3, slots,
       place:n ? '示例楼 ' + (101 + n % 20) : '', campus:n ? ['南校区','财院校区','科创港校区'][n % 3] : '',
-      openClass:'示例教学班 ' + (n+1), note:'', noticeType:'普通' });
+      openClass:n===191?'示例重修班':n<3?'示例专业2401-2403班':n===3?'示例专业2402班':'示例教学班 ' + (n+1), note:'', noticeType:'普通' });
   }
   return rows;
 }
@@ -656,11 +680,10 @@ function fmtSksj(slots) {
 }
 
 function coursesInTab(tabLabel) {
-  if (tabLabel === '重修选课') {
-    return courses.filter((c) => c.tab === '主修选课' && c.noticeType !== '体育课');
-  }
+  if (tabLabel === '重修选课') return courses.filter(c=>/重修/.test(c.openClass));
+  if (tabLabel === labels[0]) return courses.filter(c=>c.tab===tabLabel && !/重修/.test(c.openClass));
   if (tabLabel === '辅修选课') {
-    return courses.filter((c) => c.category === '专业核心' || c.category === '专业基础');
+    return courses.filter(c=>!/重修/.test(c.openClass) && (c.category === '专业核心' || c.category === '专业基础'));
   }
   return courses.filter((c) => c.tab === tabLabel);
 }
@@ -710,7 +733,8 @@ function stats() {
   const summary = '已选 ' + state.enrolled.length + ' 门 · ' + creditTotal() + ' 学分';
   $('stats').textContent = summary;
   $('entry-selected').textContent = modes[state.scenario][0]+' · '+summary;
-  $('total').textContent = '已选课程（总学分 ' + creditTotal() + '）';
+  const unscheduled=state.enrolled.filter(id=>!findCourse(id).slots.length).length;
+  $('total').textContent = '已选课程（总学分 ' + creditTotal() + '）'+(unscheduled?' · '+unscheduled+' 门时间待定':'');
   $('entry-mode').value = state.scenario;
   $('mode-name').textContent = modes[state.scenario][0];
   $('entry-limit').value = state.maxCredits;
@@ -752,7 +776,7 @@ function drawCandidates() {
     };
     cell(row).append(count);
 
-    if (state.enrolled.includes(c.id)) action(row,'退课','danger',() => drop(c));
+    if (state.enrolled.includes(c.id)) action(row,'退课','danger drop-link',() => drop(c));
     else {
       const button = action(row,'选课','primary',() => enroll(c));
       if (inFlight?.id === c.id) {
@@ -793,7 +817,8 @@ function drawResults(late=false) {
 }
 function drawSchedule(selected) {
   $('schedule').replaceChildren();
-  for (const [i,band] of [[1,2],[3,4],[5,6],[7,8],[9,10,11,12]].entries()) {
+  const evening=selected.some(c=>c.slots.some(s=>s.period===12))?[9,10,11,12]:[9,10,11];
+  for (const [i,band] of [[1,2],[3,4],[5,6],[7,8],evening].entries()) {
     const row = element('tr');
     cell(row,'第'+'一二三四五'[i]+'大节\n'+band[0]+'–'+band.at(-1),'multiline');
     for (let day=1;day<=7;day++) {
@@ -813,6 +838,21 @@ function drawAll() {
   drawResults();
   drawCandidates();
 }
+async function syncSelection(late=false) {
+  const op = {syncing:true};
+  inFlight=op;
+  const table=$('tableDivWarp');
+  $('workspace').classList.add('syncing');
+  table.setAttribute('aria-busy','true');
+  await new Promise(resolve=>setTimeout(resolve,state.scenario==='super'?650+Math.random()*550:350));
+  if (inFlight!==op) return;
+  inFlight=null;
+  $('workspace').classList.remove('syncing');
+  table.removeAttribute('aria-busy');
+  const {scrollLeft,scrollTop}=table;
+  stats(); drawResults(late); drawCandidates();
+  table.scrollTo(scrollLeft,scrollTop);
+}
 function resetQuery() {
   searchNumber++;
   const form = $('filters');
@@ -821,7 +861,7 @@ function resetQuery() {
   const button=form.querySelector('[type=submit]');
   button.disabled=false;
   button.textContent='查询';
-  $('tableDivWarp').removeAttribute('aria-busy');
+  if (!inFlight?.syncing) $('tableDivWarp').removeAttribute('aria-busy');
   query = state.scenario==='super' && tab===labels[3] ? null : new URLSearchParams(new FormData(form));
   page=1;
   $('tableDivWarp').scrollTo(0,0);
@@ -844,6 +884,7 @@ function setTab(name) {
 }
 
 function pending() {
+  if (inFlight?.syncing) { notify('正在刷新课表，请稍候。'); return true; }
   if (inFlight) { notify('正在等待本次选课结果，请稍候。'); return true; }
   if (unconfirmed) { notify('上次提交结果未知，请先刷新结果。','error'); return true; }
   return false;
@@ -880,6 +921,7 @@ function outcome() {
 }
 async function enroll(c) {
   if (pending()) return;
+  if ($('filters').querySelector('[type=submit]').disabled) return;
   const fault = state.countdownEndsAt>Date.now() ? 'normal' : outcome();
   const prefix = c.name+'（'+c.id+'）';
   if (fault==='silent') {
@@ -926,16 +968,16 @@ async function enroll(c) {
     return;
   }
   if (fault==='late-grid' && !error) {
-    stats(); drawResults(true); drawCandidates();
+    syncSelection(true);
     record(c.name+' · 已选列表先更新，课表延迟同步');
     notify('选课成功，课表同步中。可在选课结果中核对。','success');
     return;
   }
-  drawAll();
+  if (error) drawAll(); else syncSelection();
   notify(error ? '选课失败，'+error : '选课成功',error?'error':'success');
 }
 function drop(c) {
-  if (pending()) return;
+  if (pending() || $('filters').querySelector('[type=submit]').disabled) return;
   confirmAction('退选确认','确认退选“'+c.name+'”吗？'+(competitive()?'退选释放的名额可能被其他模拟学生选走。':''),() => {
     state.enrolled=state.enrolled.filter(id=>id!==c.id);
     state.extras=state.extras.filter(item=>item.id!==c.id);
@@ -947,9 +989,89 @@ function drop(c) {
       }
     }
     record(c.name+' · 退选成功');
-    drawAll(); notify('退课成功','success');
+    syncSelection(); notify('退课成功！','success');
   });
 }
+const classCourses=new Map();
+function openClasses() {
+  if (!classCourses.size) {
+    for (const c of courses) {
+      for (const part of (c.openClass||'').split(/[,，、;；]/)) {
+        const m=part.trim().match(/^(.+?)(\d{4})(?:[-~至—](\d{4}))?班?$/);
+        if (!m || /重修/.test(m[1])) continue;
+        const end=m[3]||m[2];
+        if (m[2].slice(0,2)!==end.slice(0,2)) continue;
+        for (let n=+m[2];n<=+end;n++) {
+          const name=m[1]+n+'班';
+          if (!classCourses.has(name)) classCourses.set(name,new Set());
+          classCourses.get(name).add(c);
+        }
+      }
+    }
+    for (const name of [...classCourses.keys()].sort(new Intl.Collator('zh-CN').compare)) {
+      $('class-names').append(new Option(name,name));
+    }
+  }
+  $('class-name').value='';
+  showClass();
+  $('classes').showModal();
+  $('class-name').focus();
+}
+function showClass() {
+  const name=$('class-name').value.trim().replace(/班$/,'')+'班';
+  const rows=[...(classCourses.get(name)||[])];
+  const list=$('class-list');
+  list.replaceChildren();
+  const picked=state.enrolled.map(findCourse);
+  const eligible=c=>c.slots.length && c.tab===labels[0] && c.noticeType!=='体育课' &&
+    ['专业基础','专业核心','学类核心','通识必修'].includes(c.category) && !/英语|体育|心理健康/.test(c.name);
+  rows.sort((a,b)=>Number(eligible(b))-Number(eligible(a)));
+  for (const c of rows) {
+    const label=element('label'), box=element('input');
+    box.type='checkbox'; box.value=c.id;
+    box.disabled=state.enrolled.includes(c.id);
+    box.checked=!!eligible(c) && !picked.some(x=>slotsOverlap(x.slots,c.slots) ||
+      (x.code===c.code && x.noticeType===c.noticeType)) &&
+      !rows.some(x=>x!==c && x.code===c.code && x.noticeType===c.noticeType);
+    if (box.checked) picked.push(c);
+    const info=element('span',c.name+' · '+c.credit+' 学分 · '+c.noticeType+(box.disabled?'（已选）':''));
+    info.append(element('br'),element('small',[c.id,c.teacher,fmtSksj(c.slots)||'时间待定'].filter(Boolean).join(' · ')));
+    label.append(box,info); list.append(label);
+  }
+  summarizeClass();
+}
+function classSelection() {
+  return [...$('class-list').querySelectorAll('input:checked:enabled')].map(box=>byId.get(box.value));
+}
+function summarizeClass() {
+  const add=classSelection(), all=state.enrolled.map(findCourse);
+  const warnings=[];
+  for (const c of add) {
+    const other=all.find(x=>slotsOverlap(x.slots,c.slots));
+    if (other) warnings.push(c.name+'与'+other.name+'冲突');
+    all.push(c);
+  }
+  const total=creditTotal(all.map(c=>c.id));
+  if (total>state.maxCredits) warnings.push('超过学分上限');
+  if (term==='2026-2027-2' && /26\d{2}班?$/.test($('class-name').value.trim()) && state.maxCredits===26.75)
+    warnings.push('2026 级可在练习设置中将上限改为 27.50 学分');
+  $('class-summary').textContent=$('class-list').childElementCount ?
+    '新增 '+add.length+' 个课堂，合计 '+total+' 学分。'+warnings.join('；') :
+    $('class-name').value?'未匹配到班级，请从候选中选择或手动导入。':'输入班级后可勾选课程，不会替换已有课表。';
+  $('class-apply').disabled=!add.length;
+}
+$('class-name').oninput=showClass;
+$('class-list').onchange=summarizeClass;
+$('class-apply').onclick=()=>{
+  if (pending()) return;
+  const add=classSelection();
+  if (!add.length) return;
+  state.enrolled.push(...add.map(c=>c.id));
+  record('按班级预置 '+add.length+' 个课堂');
+  $('classes').close();
+  for (const id of ['settings','import']) if ($(id).open) $(id).close();
+  drawAll(); notify('已合并 '+add.length+' 个课堂','success');
+};
 function preset() {
   if (pending()) return;
   const apply = () => {
@@ -965,7 +1087,7 @@ function preset() {
     record('预置 '+picked.length+' 门基础课');
     drawAll(); notify('已预置 '+picked.length+' 门课程','success');
   };
-  if (state.enrolled.length) confirmAction('替换已选课程','预置会替换当前课表，是否继续？',apply);
+  if (state.enrolled.length) confirmAction('替换已选课程','示例会替换当前课表，是否继续？',apply);
   else apply();
 }
 function countdown() {
@@ -1163,6 +1285,7 @@ function exportSelected() {
 
 
 function refresh() {
+  if (inFlight?.syncing) return;
   if (inFlight) { notify('请求仍在排队，请稍后核对。'); return; }
   if (unconfirmed) state=unconfirmed;
   unconfirmed=false;
@@ -1182,6 +1305,7 @@ function showLog() {
 function reset() {
   confirmAction('清空练习','确定清空本轮的已选课程、导入记录、倒计时和演练记录吗？',()=>{
     inFlight=null; unconfirmed=false; searchNumber++;
+    $('workspace').classList.remove('syncing');
     state={...defaults(),scenario:state.scenario,maxCredits:state.maxCredits};
     $('lock-entry').checked=false;
     $('countdown').hidden=true;
@@ -1233,6 +1357,7 @@ document.addEventListener('click',event=>{
     case 'import': if (!pending()) { invalidatePreview(); $('import-file').value=''; $('import-text').value=''; $('import').showModal(); } break;
     case 'export': if (!pending()) exportSelected(); break;
     case 'log': showLog(); break;
+    case 'class': openClasses(); break;
     case 'preset': $('settings').close(); preset(); break;
     case 'countdown': if (!pending()) countdown(); break;
     case 'refresh': refresh(); break;

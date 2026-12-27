@@ -316,3 +316,40 @@ test('课表延迟后自动显示，已选记录只算一次',async ({page})=>{
   await expect(page.locator('#grid .block')).toHaveCount(2, {timeout:6000});
   await expect(page.locator('#stats')).toContainText('已选 1 门 · 5 学分');
 });
+
+test('行政班范围匹配，核对后追加并去重',async ({page})=>{
+  await enter(page);
+  const open=async()=>{
+    await page.locator('header [data-action=import]').click();
+    await page.locator('#import [data-action=class]').click();
+    await page.locator('#class-name').fill('示例专业2402');
+  };
+  await open();
+  await expect(page.locator('#class-list input')).toHaveCount(4);
+  await page.locator('#class-name').fill('示例专业2403班');
+  await expect(page.locator('#class-list input:checked')).toHaveCount(3);
+  await page.locator('#class-list input').first().uncheck();
+  await page.locator('#class-apply').click();
+  await expect(page.locator('#enrolled button')).toHaveCount(2);
+  await open();
+  await expect(page.locator('#class-list input:disabled')).toHaveCount(2);
+  await page.locator('#class-apply').click();
+  await expect(page.locator('#enrolled button')).toHaveCount(4);
+});
+
+test('选退课局部刷新，冲突行消失并恢复，重修按标记分列',async ({page})=>{
+  await enter(page);
+  const count=page.locator('#count');
+  await expect(count).toHaveText('共 120 条');
+  await first(page).click();
+  await expect(page.locator('#loading')).toBeVisible();
+  await expect(page.locator('#loading')).toBeHidden();
+  await expect(count).not.toHaveText('共 120 条');
+  await page.locator('#enrolled button').click();
+  await page.locator('#confirm-ok').click();
+  await expect(page.locator('#loading')).toBeVisible();
+  await expect(count).toHaveText('共 120 条');
+  await page.getByRole('tab',{name:'重修选课'}).click();
+  await expect(page.locator('#candidates tr')).toHaveCount(1);
+  await expect(page.locator('#candidates')).toContainText('示例重修班');
+});
