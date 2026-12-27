@@ -14,7 +14,7 @@ test.beforeEach(async ({page})=>{
 
 test('离线选课、取消退选与确认退选',async ({page})=>{
   await page.locator('#enter').click();
-  await page.locator('#candidates button').first().click();
+  await page.locator('#candidates td:last-child button').first().click();
   await expect(page.locator('#enrolled')).toContainText('待定');
   await expect(page.locator('#stats')).toContainText('5 学分');
   await expect(page.locator('#grid .block')).toHaveCount(2);
@@ -33,10 +33,10 @@ test('启动倒计时后刷新仍按原截止时间开抢',async ({page})=>{
   await expect(page.locator('#countdown')).toBeVisible();
   await page.reload();
   await page.locator('#enter').click();
-  await page.locator('#candidates button').first().click();
+  await page.locator('#candidates td:last-child button').first().click();
   await expect(page.locator('#message')).toContainText('尚未开始');
   await expect(page.locator('#countdown')).toBeHidden({timeout:11500});
-  await page.locator('#candidates button').first().click();
+  await page.locator('#candidates td:last-child button').first().click();
   await expect(page.locator('#enrolled button')).toHaveCount(1);
 });
 
@@ -53,7 +53,7 @@ test('粘贴 Excel、单双周、冲突过滤、导出和重复导入',async ({p
   await page.locator('[name=sfct]').uncheck();
   await page.getByRole('button',{name:'查询',exact:true}).click();
   await expect(page.locator('#candidates tr').first()).toContainText('已有甲');
-  await page.locator('#candidates button').first().click();
+  await page.locator('#candidates td:last-child button').first().click();
   await expect(page.locator('#message')).toContainText('冲突');
   const download = page.waitForEvent('download');
   await page.locator('[data-action=export]').click();

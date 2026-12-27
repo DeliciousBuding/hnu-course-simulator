@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
-const first = (page:Page) => page.locator('#candidates button').first();
+const first = (page:Page) => page.locator('#candidates td:last-child button').first();
 async function enter(page: Page, mode='normal') {
   await page.goto('/hnu-course-simulator/');
   await expect(page.locator('#workspace')).toBeHidden();
@@ -67,7 +67,7 @@ test('超级模拟确实可以随机进入无响应、回执丢失和正常提�
   await page.locator('#refresh').click();
   await expect(page.locator('#stats')).toContainText('已选 1');
   await page.evaluate(()=>{Math.random=()=>0.99;});
-  await page.locator('#candidates button').nth(1).click();
+  await page.locator('#candidates td:last-child button').nth(1).click();
   await expect(page.locator('#stats')).toContainText('已选 2');
 });
 
@@ -172,23 +172,146 @@ test('进入练习后只有一行顶栏，窄屏的更多菜单可以使用',asy
 });
 
 test('模拟余量为零时拒选且可以过滤，热门模式与正常模式的初始余量不同',async ({page})=>{
+  await page.addInitScript(()=>{ Math.random=()=>0.99; });
   await enter(page);
   const seats = () => page.locator('#candidates tr').evaluateAll(rows =>
-    rows.map(row=>Number(row.querySelectorAll('td')[10]!.textContent)));
+    rows.map(row=>Number(row.querySelector('.seat-count')!.textContent)));
   const initial=await seats();
   const full=initial.indexOf(0);
   expect(full).toBeGreaterThanOrEqual(0);
-  await page.locator('#candidates tr').nth(full).getByRole('button').click();
+  await page.locator('#candidates tr').nth(full).getByRole('button',{name:'选课',exact:true}).click();
   await expect(page.locator('#message')).toContainText('模拟名额已满');
   await expect(page.locator('#enrolled button')).toHaveCount(0);
   await page.locator('[name=sfym]').check();
   await page.locator('[type=submit]').click();
   expect(await seats()).not.toContain(0);
+  let competitiveSeats: number[] = [];
   for (const mode of ['super','rush']) {
     await page.locator('[data-action=settings]').click();
     await page.locator('#entry-mode').selectOption(mode);
     await page.getByRole('button',{name:'完成'}).click();
-    if (mode==='super') expect(await seats()).toEqual(initial);
-    else expect((await seats()).filter(n=>!n).length).toBeGreaterThan(initial.filter(n=>!n).length);
+    const current=await seats();
+    expect(current.filter(n=>!n).length).toBeGreaterThan(initial.filter(n=>!n).length);
+    expect(current.every((n,i)=>n<=initial[i])).toBe(true);
+    if (mode==='super') competitiveSeats=current;
+    else expect(current).toEqual(competitiveSeats);
   }
+});
+
+test('容量快照、超额与估算均按教学班计算，选退课可逆', async ({page})=>{
+  const rows = [10,12,15,18,20].map((enrolled,i)=>({
+    id:'T'+i, name:'示例课'+i, code:'A'+i, enrolled, slots:[], credit:2, tab:'主修选课',
+  }));
+  const data={term:'2026-2027-2',courses:rows,capacity:{reference:{T0:12,T1:12,T2:12},estimated:{T3:25}}};
+  await page.route('**/sample',route=>route.fulfill({
+    contentType:'text/html; charset=utf-8',
+    body:readFileSync('index.html','utf8').replace('type="application/json">null', 'type="application/json">'+JSON.stringify(data)),
+  }));
+  await page.goto('/sample');
+  await page.locator('#enter').click();
+  const seats=page.locator('#candidates .seat-count');
+  expect((await seats.allTextContents()).slice(0,4)).toEqual(['2','0','0','7']);
+  for(const [i,text] of ['汇总表参考容量','汇总表参考容量','已选超过容量','同类课堂估算容量','模拟器生成'].entries()) {
+    await seats.nth(i).click();
+    await expect(page.locator('#seat-detail')).toContainText(text);
+    await page.locator('#seats .primary').click();
+  }
+  await first(page).click();
+  await expect(seats.first()).toHaveText('1');
+  await page.locator('#enrolled button').click();
+  await page.locator('#confirm-ok').click();
+  await expect(seats.first()).toHaveText('2');
+});
+
+test('超级模拟方案外先空表，提交筛选才加载，刷新、清空及过期查询不越过限制',async ({page})=>{
+  await page.addInitScript(()=>{ Math.random=()=>.2; });
+  await enter(page,'super');
+  const outside=page.getByRole('tab',{name:'方案外选课'});
+  const rows=page.locator('#candidates tr');
+  const submit=page.locator('#filters [type=submit]');
+  await outside.click();
+  await expect(page.locator('#dataView th')).toHaveCount(13);
+  await expect(rows).toHaveCount(0);
+  await expect(page.locator('#query-hint')).toBeVisible();
+  await page.locator('#refresh').click();
+  await submit.click();
+  await expect(rows).toHaveCount(0);
+  await page.locator('[name=kcxx]').fill('DEMO');
+  await expect(rows).toHaveCount(0);
+  await page.evaluate(()=>{ Math.random=()=>.04; });
+  await page.locator('[name=kcxx]').press('Enter');
+  await expect(page.locator('#message')).toContainText('查询超时');
+  await expect(rows).toHaveCount(0);
+  await page.evaluate(()=>{ Math.random=()=>.2; });
+  await page.locator('[name=kcxx]').press('Enter');
+  await expect(first(page)).toBeVisible();
+  await page.locator('[type=reset]').click();
+  await expect(rows).toHaveCount(0);
+  await page.locator('[name=skxq]').selectOption('1');
+  await submit.click();
+  await expect(first(page)).toBeVisible();
+  await submit.click();
+  await page.getByRole('tab',{name:'主修选课'}).click();
+  await outside.click();
+  await page.waitForTimeout(950);
+  await expect(rows).toHaveCount(0);
+  await expect(submit).toBeEnabled();
+  await page.locator('[name=sfym]').check();
+  await submit.click();
+  await expect(first(page)).toBeVisible();
+  await page.locator('header [data-action=reset]').click();
+  await page.locator('#confirm-ok').click();
+  await expect(rows).toHaveCount(0);
+});
+
+test('排队期间余量归零，成功后课表可能延迟，刷新可立即核对',async ({page})=>{
+  await enter(page,'super');
+  await page.evaluate(()=>{ Math.random=()=>.7; });
+  await first(page).click();
+  await expect(page.locator('#message')).toContainText('排队期间');
+  await expect(page.locator('.seat-count').first()).toHaveText('0');
+  await expect(page.locator('#enrolled button')).toHaveCount(0);
+  await page.evaluate(()=>{ Math.random=()=>.89; });
+  await page.locator('#candidates td:last-child button').nth(1).click();
+  await expect(page.locator('#enrolled button')).toHaveCount(1);
+  await expect(page.locator('#grid .block')).toHaveCount(0);
+  await page.locator('#refresh').click();
+  await expect(page.locator('#grid .block')).toHaveCount(1);
+});
+
+test('笔记本屏幕同时看到候选、余量、操作、结果和课表',async ({page})=>{
+  await enter(page);
+  for (const [width,height] of [[1440,900],[1366,768],[1280,720],[1024,640]]) {
+    await page.setViewportSize({width,height});
+    await expect(page.locator('.seat-count').first()).toBeInViewport({ratio:1});
+    await expect(first(page)).toBeInViewport({ratio:1});
+    await expect(page.locator('#overview')).toBeInViewport({ratio:.99});
+    expect(await page.evaluate(()=>document.documentElement.scrollHeight)).toBeLessThanOrEqual(height+1);
+    await expect.poll(()=>page.locator('#tableDivWarp').evaluate(e=>e.clientHeight)).toBeGreaterThan(150);
+  }
+});
+
+test('竞争模式退课后名额可以被占用，退选前先提示', async ({page})=>{
+  await enter(page,'rush');
+  await page.evaluate(()=>{ Math.random=()=>.15; });
+  const seat=page.locator('.seat-count').first();
+  const n=Number(await seat.innerText());
+  expect(n).toBeGreaterThan(0);
+  await first(page).click();
+  await expect(seat).toHaveText(String(n-1));
+  await page.locator('#enrolled button').click();
+  await expect(page.locator('#confirm-detail')).toContainText('名额');
+  await page.locator('#confirm-ok').click();
+  await expect(seat).toHaveText(String(n-1));
+  await expect(page.locator('#enrolled button')).toHaveCount(0);
+});
+
+test('课表延迟后自动显示，已选记录只算一次',async ({page})=>{
+  await enter(page,'super');
+  await page.evaluate(()=>{ Math.random=()=>.89; });
+  await first(page).click();
+  await expect(page.locator('#enrolled button')).toHaveCount(1);
+  await expect(page.locator('#grid .block')).toHaveCount(0);
+  await expect(page.locator('#grid .block')).toHaveCount(2, {timeout:6000});
+  await expect(page.locator('#stats')).toContainText('已选 1 门 · 5 学分');
 });

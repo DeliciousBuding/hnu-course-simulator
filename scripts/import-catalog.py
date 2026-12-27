@@ -2,7 +2,7 @@
 """将湖南大学教务处学期课程清单 Excel 转换为纯前端模拟站使用的 catalog.json。
 
 用法:
-    python scripts/import-catalog.py <课程清单.xls|xlsx> [--out data/catalog.json] [--term 2026-2027-2]
+    python scripts/import-catalog.py <课程清单.xls|xlsx> [--capacity 汇总表.xlsx] [--out data/catalog.json] [--term 2026-2027-2]
 
 依赖:
     pandas + xlrd / openpyxl
@@ -14,8 +14,9 @@ import json
 import os
 import re
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
+from statistics import median
 
 import pandas as pd
 
@@ -140,7 +141,58 @@ def detect_header_row(path: Path) -> int:
     return 1
 
 
-def import_catalog(excel_path: Path, out_path: Path, term: str) -> dict:
+def capacity_snapshot(path: Path, courses: list[dict], term: str) -> dict:
+    """只读取教学班标识和人数。跨表或跨时段重复出现的教学班只计一次。"""
+    from openpyxl import load_workbook
+
+    known = {c["id"]: c for c in courses}
+    seen = {}
+    book = load_workbook(path, read_only=True, data_only=True)
+    try:
+        for sheet in book:
+            rows = iter(sheet.values)
+            title = " ".join(str(x) for x in next(rows, ()) if x)
+            terms = re.findall(r"\d{4}-\d{4}-\d+", title)
+            if terms and term not in terms:
+                raise ValueError("容量汇总表的学期与课程清单不一致")
+            headers = next(rows, ())
+            columns = ("教学班号", "课程编号", "容量人数", "已选人数")
+            if not all(k in headers for k in columns):
+                continue
+            indices = [headers.index(k) for k in columns]
+            for row in rows:
+                ident, code, limit, taken = (row[i] for i in indices)
+                ident = clean_str(ident)
+                if ident not in known or limit is None:
+                    continue
+                course = known[ident]
+                if clean_str(code) != course["code"] or taken != course["enrolled"]:
+                    raise ValueError("教学班课程编号或已选人数与原始清单不一致")
+                if any(type(v) not in (int, float) or v < 0 or not float(v).is_integer()
+                       for v in (limit, taken)):
+                    raise ValueError("容量和已选人数必须是非负整数")
+                if seen.setdefault(ident, int(limit)) != limit:
+                    raise ValueError("同一教学班存在冲突的容量记录")
+    finally:
+        book.close()
+    if not seen:
+        raise ValueError("没有可匹配的容量记录，请检查学期、教学班号和表头")
+
+    # 样本稀少的分组不外推。估算值不参与下一次估算。
+    groups = defaultdict(list)
+
+    def group(c):
+        return c["category"], c["noticeType"]
+
+    for ident, limit in seen.items():
+        groups[group(known[ident])].append(limit)
+    typical = {key: int(median(values) + 0.5) for key, values in groups.items() if len(values) >= 10}
+    estimates = {c["id"]: typical[group(c)] for c in courses
+                 if c["id"] not in seen and group(c) in typical}
+    return {"reference": seen, "estimated": estimates}
+
+
+def import_catalog(excel_path: Path, out_path: Path, term: str, capacity_path: Path | None = None) -> dict:
     header_row = detect_header_row(excel_path)
     df = pd.read_excel(excel_path, header=header_row)
 
@@ -207,12 +259,18 @@ def import_catalog(excel_path: Path, out_path: Path, term: str) -> dict:
         "count": len(courses),
         "courses": courses,
     }
+    counts = {}
+    if capacity_path:
+        payload["capacity"] = capacity_snapshot(capacity_path, courses, term)
+        counts = {source: len(values) for source, values in payload["capacity"].items()}
+        counts["simulated"] = len(courses) - sum(counts.values())
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
     return {
         "term": term,
         "count": len(courses),
+        "capacity": counts,
         "tabs": dict(tab_counts),
         "campuses": dict(campus_counts),
         "bytes": out_path.stat().st_size,
@@ -224,6 +282,7 @@ def main() -> None:
     parser.add_argument("excel", help="教务处课程清单 .xls / .xlsx 路径")
     parser.add_argument("--out", default="data/catalog.json", help="输出 JSON 路径")
     parser.add_argument("--term", default="2026-2027-2", help="学期标识")
+    parser.add_argument("--capacity", type=Path, help="可选的按栏目分类汇总表（xlsx）")
     args = parser.parse_args()
 
     repo = Path(__file__).resolve().parent.parent
@@ -231,7 +290,7 @@ def main() -> None:
     if not out_path.is_absolute():
         out_path = repo / out_path
 
-    stats = import_catalog(Path(args.excel), out_path, args.term)
+    stats = import_catalog(Path(args.excel), out_path, args.term, args.capacity)
     print(json.dumps(stats, ensure_ascii=False, indent=2))
 
 

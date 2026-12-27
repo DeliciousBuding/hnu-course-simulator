@@ -1,5 +1,7 @@
 import importlib.util
 import unittest
+import tempfile
+from openpyxl import Workbook
 from pathlib import Path
 
 script = Path(__file__).resolve().parents[1] / "scripts" / "import-catalog.py"
@@ -26,3 +28,44 @@ class ImportCalendar(unittest.TestCase):
         self.assertEqual(slots, [
             {"day": 3, "period": p, "weeks": [2, 4, 6]} for p in [9, 10, 11]
         ])
+
+
+class CapacitySnapshot(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "sample.xlsx"
+        self.courses = [
+            dict(id=f"T{i}", code="T", enrolled=10, category="专业基础", noticeType="正常")
+            for i in range(12)
+        ]
+        self.courses[-1]["noticeType"] = "体育课"
+
+    def load(self, rows, term="2026-2027-2"):
+        book = Workbook()
+        ws = book.active
+        ws.append(["学期 2026-2027-2"])
+        ws.append(["教学班号", "课程编号", "容量人数", "已选人数", "备注"])
+        for row in rows:
+            ws.append(row)
+        book.save(self.path)
+        book.close()
+        return catalog.capacity_snapshot(self.path, self.courses, term)
+
+    def test_snapshot_and_median(self):
+        rows = [[f"T{i}", "T", i*10, 10, "不导入"] for i in range(10)]
+        result = self.load(rows + rows[:2] + [["T10", "T", None, 10]])
+        self.assertEqual(result["reference"], {f"T{i}": i*10 for i in range(10)})
+        self.assertEqual(result["estimated"], {"T10": 45})
+        self.assertEqual(self.load(rows[:9] * 2)["estimated"], {})
+
+    def test_conflicts_and_invalid_data(self):
+        valid = ["T1", "T", 30, 10]
+        for bad in [["T1", "T", 31, 10], ["T1", "T", 30, 11], ["T1", "X", 30, 10],
+                    ["T2", "T", -1, 10], ["T2", "T", 10.5, 10]]:
+            with self.subTest(row=bad), self.assertRaises(ValueError):
+                self.load([valid, bad])
+        with self.assertRaises(ValueError):
+            self.load([valid], "2027-2028-1")
+        with self.assertRaises(ValueError):
+            self.load([["UNKNOWN", "T", 30, 10]])

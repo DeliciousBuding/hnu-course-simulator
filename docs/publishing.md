@@ -8,9 +8,11 @@
 
 ```sh
 python -m pip install pandas xlrd openpyxl
-python scripts/import-catalog.py data/课程清单.xls --term 2026-2027-2 --out data/2026-2027-2.json
+python scripts/import-catalog.py data/课程清单.xls --capacity data/容量汇总.xlsx --term 2026-2027-2 --out data/2026-2027-2.json
 node scripts/build-standalone.mjs --catalog data/2026-2027-2.json
 ```
+
+可选参数 `--capacity` 指向按栏目分类的汇总表。只用教学班号匹配容量，核对课程编号与已选人数，多时段重复行不重复计数。容量冲突、人数不符或学期不符时停止导入。没有容量时，按课程分类和通知单类别分组，至少有 10 个不同教学班才用容量中位数，样本不足时生成模拟余量。省略汇总表时全部使用模拟生成。
 
 本地打开 `.local/hnu-选课模拟器-2026-2027-2.html`，核对学期、课堂数、时段和选退课。构建只替换数据，页面逻辑与 `index.html` 相同。加载、查询和导入不需要网络。
 
