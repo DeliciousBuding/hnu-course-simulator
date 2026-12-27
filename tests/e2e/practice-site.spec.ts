@@ -425,3 +425,51 @@ test('超级模拟查询繁忙保持列表，十分钟空闲失效可重进',asy
   await page.locator('#reenter').click();
   await expect(page.locator('#entry')).toBeVisible();
 });
+
+
+test('行政班下拉、搜索和键盘可用，换班只移除旧班自动预置',async ({page})=>{
+  await page.goto('/hnu-course-simulator/');
+  const select=page.locator('#class-names');
+  await page.locator('#choose-class').click();
+  await expect(select).toBeFocused();
+  await select.selectOption('示例专业2402班');
+  await expect(page.locator('#class-list input:checked')).toHaveCount(4);
+  await page.locator('#class-apply').click();
+  await page.locator('header [data-action=import]').click();
+  await page.locator('#import-text').fill('课程编码,课程名称,学分,上课时间\nCUSTOM,自选课,1,1-8周 星期日 11-12');
+  await page.locator('#apply').click();
+  await page.reload();
+  await page.locator('#choose-class').click();
+  await expect(select).toHaveValue('示例专业2402班');
+  await page.locator('#class-name').fill('无匹配');
+  await expect(select).toBeDisabled();
+  await expect(page.locator('#class-apply')).toBeDisabled();
+  await page.locator('#class-name').fill('２４０３');
+  await expect(select).toHaveValue('示例专业2403班');
+  await expect(page.locator('#class-summary')).toContainText('移除原班自动预置的 1 个课堂');
+  await page.locator('#class-apply').press('Enter');
+  await page.locator('#enter').click();
+  await expect(page.locator('#enrolled button')).toHaveCount(4);
+  await expect(page.locator('#enrolled')).toContainText('自选课');
+  await page.locator('[name=kcxx]').fill('示例专业2403班');
+  await page.locator('[name=kcxx]').press('Enter');
+  await expect(page.locator('#count')).toHaveText('共 3 条');
+});
+
+test('只使用班级范围不强制选课，取消换班保留批次和已选',async ({page})=>{
+  await page.goto('/hnu-course-simulator/');
+  await page.locator('#choose-class').click();
+  await page.locator('#class-names').selectOption('示例专业2601班');
+  await page.locator('#class-list input').uncheck();
+  await page.locator('#class-apply').click();
+  await expect(page.locator('#entry-selected')).toContainText('已选 0 门');
+  await page.locator('#round').selectOption('5a');
+  await page.locator('#choose-class').click();
+  await page.locator('#class-names').selectOption('示例专业2402班');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#round')).toHaveValue('5a');
+  await expect(page.locator('#choose-class')).toHaveText('示例专业2601班');
+  await page.locator('#choose-class').click();
+  await page.locator('#class-apply').click();
+  await expect(page.locator('#round')).toHaveValue('5a');
+});

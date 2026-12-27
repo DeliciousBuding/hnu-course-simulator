@@ -9,7 +9,7 @@
 <title>HNU 选课模拟器</title>
 <link rel="icon" href="data:,">
 <style>
-:root{--blue:#3f7adb;--ink:#28374f;--dim:#657389;--line:#e1e7ef;--bg:#f2f5fa;--red:#cf4242;--orange:#aa5a08;color:var(--ink);background:var(--bg);font:14px/1.55 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+:root{--blue:#326bc7;--ink:#28374f;--dim:#53637a;--line:#e1e7ef;--bg:#f2f5fa;--red:#cf4242;--orange:#aa5a08;color:var(--ink);background:var(--bg);font:14px/1.55 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;font-variant-numeric:tabular-nums}
 *{box-sizing:border-box}
 body,h1,h2,h3,p{margin:0}
 [hidden]{display:none!important}
@@ -19,7 +19,7 @@ button,input,select,a.control,textarea{background:white;border:1px solid #d4dce8
 button,select,a.control{white-space:nowrap}
 button:hover:not(:disabled),a.control:hover{border-color:var(--blue);color:var(--blue);background:#f3f7ff}
 button:disabled,select:disabled{opacity:.55;cursor:default}
-:focus-visible{outline:2px solid #e5a234;outline-offset:2px}
+:focus-visible{outline:2px solid #2056ac;outline-offset:2px}
 button.primary,a.primary{background:var(--blue);color:white;border-color:var(--blue)}
 button.primary:hover:not(:disabled){background:#3067bf;color:white}
 button.danger{color:var(--red);border-color:#efb5b5}
@@ -88,15 +88,37 @@ nav button[aria-selected=true]::after{content:"";position:absolute;inset:auto 12
 #capacity-note{color:#805018;background:#fff6e5;border-radius:4px;padding:3px 8px}
 #filters input[type=text]{width:148px}
 input[type=checkbox]{margin:0;width:15px;height:15px;accent-color:var(--blue)}
-.scroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.scroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-color:#8595ad #f2f5fa}
 #table-stage{position:relative;display:flex;flex:1;min-height:0}
 #loading{position:absolute;inset:0;z-index:12;background:#ffffffa8;display:grid;place-items:center}
 #loading span{width:min(250px,90%);padding:10px;text-align:center;color:#555;background:white;border:1px solid #ddd}
 #table-stage:not(:has([aria-busy=true])) #loading{display:none}
 #workspace.syncing #overview .scroll{opacity:.45}
-#class-list{display:grid;gap:10px;max-height:40dvh;overflow:auto}
-#class-list label{flex-wrap:nowrap;align-items:flex-start;line-height:1.5}
-#class-list input{margin-top:4px;flex:none}
+header :focus-visible{outline-color:white}
+input::placeholder,textarea::placeholder{color:#617088;opacity:1}
+::selection{background:#cde1ff;color:#142e55}
+#classes{width:min(680px,95vw);max-height:92dvh}
+#classes[open]{display:flex;flex-direction:column}
+#classes .content{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}
+#classes .section-title,#classes footer{flex:none}
+#classes footer{align-items:center;flex-wrap:wrap}
+#forget-class{margin-right:auto}
+.class-fields{display:grid;grid-template-columns:1fr 1.2fr;gap:12px}
+.class-fields label{display:grid;gap:5px;min-width:0;font-weight:600}
+.class-fields input,.class-fields select{width:100%;height:38px;font-weight:400;border-color:#abbcd3}
+#class-list{min-height:100px;max-height:46dvh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:5px}
+#class-list:empty{display:none}
+#class-list label{flex-wrap:nowrap;align-items:flex-start;gap:11px;padding:10px 12px;cursor:pointer;line-height:1.5;overflow-wrap:anywhere}
+#class-list label+label{border-top:1px solid var(--line)}
+#class-list label:has(:checked){background:#eff5ff}
+#class-list label:hover{background:#e8f1ff}
+#class-list label:has(:disabled){cursor:default;background:#f5f7fa;color:var(--dim)}
+#class-list input{margin-top:3px;flex:none;width:17px;height:17px}
+#class-list strong{font-weight:600}
+#class-list small{display:block;margin-top:3px;font-size:13px}
+#class-summary{font-weight:600}
+#class-summary small{display:block;font-weight:400;margin-top:3px;color:#934603}
+#class-names:disabled{opacity:1;color:var(--dim);background:#f4f6fa}
 #tableDivWarp{margin:0 13px;flex:1;border:1px solid var(--line);border-radius:4px}
 #overview .scroll{flex:1}
 #query-hint{position:sticky;left:0;text-align:center;color:var(--dim);padding:20px 10px;font-size:13px}
@@ -257,10 +279,16 @@ dialog button.close{border:0;color:var(--dim);padding:2px 6px;font-size:20px}
   #entry thead{display:none}
   #entry td:last-child button{width:100%;margin-top:6px}
   #entry .toolbar{padding:10px}
-  #entry .actions{padding:10px}
+  #entry .actions{padding:0}
   #entry td{padding:4px 0}
 }
 @media(max-width:560px){
+  #classes .content{padding:12px}
+  #classes footer{padding:10px;gap:6px}
+  #classes footer button{padding:7px 9px;min-height:40px}
+  .class-fields{gap:8px;grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+  .class-fields input,.class-fields select{padding-inline:6px;font-size:16px;height:42px}
+  #round,#choose-class,#enter{min-height:40px}
   #workspace{grid-template-rows:minmax(630px,82dvh) auto}
   #workspace.expanded{grid-template-rows:minmax(640px,calc(100dvh - 56px))}
   .pager{padding:7px}
@@ -414,10 +442,12 @@ SOFTWARE.
 <dialog id="classes" aria-labelledby="class-title">
   <div class="section-title"><h2 id="class-title">按班级预置</h2><button class="close" aria-label="关闭" data-action="close">×</button></div>
   <div class="content">
-    <label>行政班<input id="class-name" list="class-names" placeholder="输入专业简称和班号" autocomplete="off"></label>
-    <datalist id="class-names"></datalist>
-    <small>按开课名单匹配，含合班。预勾部分有排课的基础、核心和通识必修课。请核对分组和选修课，时间待定的课不会显示在周课表中。</small>
-    <div id="class-list"></div>
+    <div class="class-fields">
+      <label>搜索班级<input type="search" id="class-name" placeholder="简称或班号" autocomplete="off"></label>
+      <label>行政班<select id="class-names"></select></label>
+    </div>
+    <small>按开课名单预勾部分必修课，请核对分组和选修课。时间待定的课只计学分。</small>
+    <div id="class-list" role="group" aria-label="核对预置课程"></div>
     <div id="class-summary" role="status"></div>
   </div>
   <footer><button id="forget-class" hidden>解除班级</button><button data-action="close">取消</button><button class="primary" id="class-apply" disabled>合并已选</button></footer>
@@ -611,6 +641,10 @@ function action(row,label,cls,onclick) {
   return b;
 }
 const classCourses=new Map();
+const classNames=new Map();
+function classKey(value) {
+  return value.normalize('NFKC').toLowerCase().replace(/\s/g,'').replace(/班$/,'');
+}
 const spring=term==='2026-2027-2';
 const rounds=[
   ['free','自由练习','全天开放'],
@@ -784,8 +818,9 @@ function listFor(tab, q) {
   if (mathRound()) {
     const own=[...(classCourses.get(state.group)||[])].find(isMath);
     items=tab===labels[0]?courses.filter(c=>isMath(c) && (!own || c.code===own.code)):[];
-  } else if (tab===labels[0] && state.group && $('scope').checked) {
-    items=[...classCourses.get(state.group)].filter(c=>c.tab===labels[0] || c.category==='专业选修');
+  } else if (tab===labels[0] && state.group) {
+    const own=[...classCourses.get(state.group)].filter(c=>c.tab===labels[0] || c.tab===labels[3]);
+    items=$('scope').checked?own:[...new Set([...items,...own])];
   }
   const kcxx = (q.get('kcxx') || '').trim().toLowerCase();
   const skls = (q.get('skls') || '').trim().toLowerCase();
@@ -796,12 +831,15 @@ function listFor(tab, q) {
   const sfct = q.get('sfct') === 'true';
 
   if (kcxx) {
+    const key=classKey(kcxx);
+    if (/\d{4}$/.test(key)) indexClasses();
+    const matched=classCourses.get(classNames.get(key));
     items = items.filter(
       (c) =>
         c.code.toLowerCase().includes(kcxx) ||
         c.name.toLowerCase().includes(kcxx) ||
         c.id.toLowerCase().includes(kcxx) ||
-        (c.openClass || '').toLowerCase().includes(kcxx),
+        (matched ? matched.has(c) : (c.openClass || '').toLowerCase().includes(kcxx)),
     );
   }
   if (skls) items = items.filter((c) => (c.teacher || '').toLowerCase().includes(skls));
@@ -1089,6 +1127,7 @@ function drop(c) {
   if (pending() || $('filters').querySelector('[type=submit]').disabled) return;
   confirmAction('退选确认','确认退选“'+c.name+'”吗？'+(competitive()?'退选释放的名额可能被其他模拟学生选走。':''),() => {
     state.enrolled=state.enrolled.filter(id=>id!==c.id);
+    state.autoIds=state.autoIds?.filter(id=>id!==c.id);
     state.extras=state.extras.filter(item=>item.id!==c.id);
     if (Object.hasOwn(state.remaining,c.id)) {
       state.remaining[c.id]++;
@@ -1117,25 +1156,43 @@ function indexClasses() {
       }
     }
     for (const name of [...classCourses.keys()].sort(new Intl.Collator('zh-CN').compare)) {
-      $('class-names').append(new Option(name,name));
+      classNames.set(classKey(name),name);
     }
   }
 }
 function openClasses() {
   if (pending()) return;
   indexClasses();
-  $('class-name').value=state.group||'';
+  $('class-name').value='';
   $('forget-class').hidden=!state.group;
-  showClass();
+  filterClasses(state.group);
   $('classes').showModal();
-  $('class-name').focus();
+  $('class-names').focus();
+}
+function filterClasses(selected) {
+  const key=classKey($('class-name').value);
+  const select=$('class-names');
+  const matches=[];
+  for (const [k,name] of classNames) if (k.includes(key)) matches.push(name);
+  const hint=matches.length?'请选择（'+matches.length+'）':'无匹配班级';
+  select.replaceChildren(new Option(hint,''),...matches.map(name=>new Option(name,name)));
+  select.disabled=!matches.length;
+  select.value=selected||classNames.get(key)||(matches.length===1?matches[0]:'');
+  showClass();
+}
+function replacedPresets() {
+  const group=$('class-names').value;
+  if (!group || group===state.group) return [];
+  return (state.autoIds||[]).filter(id=>!classCourses.get(group).has(findCourse(id)));
 }
 function showClass() {
-  const name=$('class-name').value.trim().replace(/班$/,'')+'班';
+  const name=$('class-names').value;
   const rows=[...(classCourses.get(name)||[])];
   const list=$('class-list');
   list.replaceChildren();
-  const picked=state.enrolled.map(findCourse);
+  list.scrollTop=0;
+  const removed=replacedPresets();
+  const picked=state.enrolled.filter(id=>!removed.includes(id)).map(findCourse);
   const eligible=c=>c.slots.length && c.tab===labels[0] && c.noticeType!=='体育课' &&
     ['专业基础','专业核心','学类核心','通识必修'].includes(c.category) && !/英语|体育|心理健康/.test(c.name);
   rows.sort((a,b)=>Number(eligible(b))-Number(eligible(a)));
@@ -1147,8 +1204,11 @@ function showClass() {
       (x.code===c.code && x.noticeType===c.noticeType)) &&
       !rows.some(x=>x!==c && x.code===c.code && x.noticeType===c.noticeType);
     if (box.checked) picked.push(c);
-    const info=element('span',c.name+' · '+c.credit+' 学分 · '+c.noticeType+(box.disabled?'（已选）':''));
-    info.append(element('br'),element('small',[c.id,c.teacher,fmtSksj(c.slots)||'时间待定'].filter(Boolean).join(' · ')));
+    box.defaultChecked=box.checked;
+    const info=element('span');
+    const kind=c.noticeType==='正常'?c.category:c.noticeType;
+    info.append(element('strong',c.name),' · '+c.credit+' 学分 · '+kind+(box.disabled?'（已选）':''));
+    info.append(element('small',[c.teacher,fmtSksj(c.slots)||'时间待定',c.id].filter(Boolean).join(' · ')));
     label.append(box,info); list.append(label);
   }
   summarizeClass();
@@ -1157,51 +1217,64 @@ function classSelection() {
   return [...$('class-list').querySelectorAll('input:checked:enabled')].map(box=>byId.get(box.value));
 }
 function summarizeClass() {
-  const add=classSelection(), all=state.enrolled.map(findCourse);
+  const removed=replacedPresets();
+  const add=classSelection(), all=state.enrolled.filter(id=>!removed.includes(id)).map(findCourse);
   const warnings=[];
   for (const c of add) {
     const other=all.find(x=>slotsOverlap(x.slots,c.slots));
     if (other) warnings.push(c.name+'与'+other.name+'冲突');
     all.push(c);
   }
-  const group=$('class-name').value.trim().replace(/班$/,'')+'班';
-  if (state.group && state.group!==group && state.enrolled.length) warnings.push('原班已选课程会保留');
+  const group=$('class-names').value;
+  if (removed.length) warnings.unshift('换班将移除原班自动预置的 '+removed.length+' 个课堂，保留手动选课和导入记录');
+  else if (state.group && state.group!==group && state.enrolled.length) warnings.unshift('已有课堂将保留，请核对分组');
   const total=creditTotal(all.map(c=>c.id));
   const grade=gradeOf(group);
   const limit=spring && !state.customLimit?(grade===26?27.5:26.75):state.maxCredits;
   if (total>limit) warnings.push('超过学分上限');
-  $('class-summary').textContent=$('class-list').childElementCount ?
-    '新增 '+add.length+' 个课堂，合计 '+total+' 学分。'+warnings.join('；') :
-    $('class-name').value?'未匹配到班级，请从候选中选择或手动导入。':'输入班级后可勾选课程，不会替换已有课表。';
-  $('class-apply').disabled=!$('class-list').childElementCount;
-  $('class-apply').textContent=add.length?'合并已选':'使用此班级';
+  const summary=$('class-summary');
+  summary.textContent=group ? '共 '+$('class-list').childElementCount+' 个课堂，新增 '+add.length+' 个，合计 '+total+' 学分' :
+    $('class-names').disabled?'没有匹配的班级，请换个关键词或直接导入课表。':'从下拉框选择行政班，也可先输入专业简称或班号。';
+  if (group && warnings.length) summary.append(element('small',warnings.join('；')));
+  $('class-apply').disabled=!group;
+  $('class-apply').textContent=removed.length?'确认换班':add.length?'合并已选':'使用此班级';
 }
-$('class-name').oninput=showClass;
+$('class-name').oninput=()=>filterClasses();
+$('class-names').onchange=showClass;
 $('class-list').onchange=summarizeClass;
 $('class-apply').onclick=()=>{
   if (pending()) return;
   const add=classSelection();
-  const name=$('class-name').value.trim().replace(/班$/,'')+'班';
+  const name=$('class-names').value;
   if (!classCourses.has(name)) return;
+  const removed=replacedPresets();
+  state.enrolled=state.enrolled.filter(id=>!removed.includes(id));
+  state.autoIds=(state.autoIds||[]).filter(id=>state.enrolled.includes(id));
+  for (const box of $('class-list').querySelectorAll('input:enabled:checked')) {
+    if (box.defaultChecked) state.autoIds.push(box.value);
+  }
   state.enrolled.push(...add.map(c=>c.id));
   setGroup(name);
-  record('按班级预置 '+add.length+' 个课堂');
+  record('按班级预置 '+add.length+' 个课堂'+(removed.length?'，移除原班 '+removed.length+' 个课堂':''));
   $('classes').close();
   for (const id of ['settings','import']) if ($(id).open) $(id).close();
   drawAll(); notify(add.length?'已合并 '+add.length+' 个课堂':'已设置班级范围','success');
 };
 function setGroup(group) {
+  const changed=state.group!==group;
   state.group=group;
   const grade=gradeOf(group);
-  state.round=spring && grade ? rounds.find(r=>r[3]?.includes(grade))?.[0] : 'free';
+  if (changed) state.round=spring && grade ? rounds.find(r=>r[3]?.includes(grade))?.[0] : 'free';
   if (spring && !state.customLimit) state.maxCredits=grade===26?27.5:26.75;
   setupRounds(); setTab(labels[0]); save();
   if (!$('workspace').hidden) $('heading').textContent=$('batch-title').textContent;
 }
 $('forget-class').onclick=()=>{
+  if (pending()) return;
+  state.autoIds=[];
   setGroup('');
   $('classes').close();
-  stats(); notify('已解除班级筛选，保留已选课程。');
+  drawAll(); notify('已解除班级筛选，保留已选课程。');
 };
 function preset() {
   if (pending()) return;
@@ -1215,7 +1288,7 @@ function preset() {
       if (picked.length===5) break;
     }
     if (!picked.length) { notify('可用课程不足，未替换原课表。','error'); return; }
-    state.enrolled=picked.map(c=>c.id); state.extras=[]; state.remaining={};
+    state.autoIds=[]; state.enrolled=picked.map(c=>c.id); state.extras=[]; state.remaining={};
     record('预置 '+picked.length+' 门基础课');
     drawAll(); notify('已预置 '+picked.length+' 门课程','success');
   };
