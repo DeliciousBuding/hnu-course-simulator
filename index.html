@@ -55,7 +55,11 @@ h2{font-size:16px;font-weight:700;color:#333}
 h3{font-size:15px}
 #entry{max-width:1200px;margin:36px auto;padding:0 18px}
 #entry .scroll{margin:16px 18px 18px}
-#entry td{padding:16px 12px}
+#entry td{padding:16px 12px;white-space:normal}
+#round{max-width:100%}
+#entry .actions{min-width:0}
+#round-time{white-space:pre-line}
+#round-info{margin:0 18px 14px;display:block}
 #entry .intro{margin-bottom:17px}
 #entry h1{font-size:23px}
 #entry p{margin-top:6px}
@@ -317,7 +321,7 @@ SOFTWARE.
 </header>
 <main id="entry">
   <div class="split intro">
-    <div><h1>选课轮次</h1><p class="muted">直接点「进入选课」就能练习。已有课表可以先导入。</p></div>
+    <div><h1>选课轮次</h1><p class="muted">选择班级可预置课表并匹配批次，也可以直接进入自由练习。</p></div>
     <span class="tag" id="entry-selected"></span>
   </div>
   <section class="modes" aria-label="演练场景">
@@ -326,12 +330,13 @@ SOFTWARE.
     <button data-mode="super"><strong>超级模拟 <span class="tag warn">高峰体验</span></strong><span>模拟争抢最后名额、卡顿和丢包。超时后点「刷新结果」。</span></button>
   </section>
   <section class="card">
-    <div class="section-title"><h2>当前轮次</h2><label><input type="checkbox" id="lock-entry">开抢前倒计时 10 秒</label></div>
+    <div class="section-title"><div class="actions"><button id="choose-class" data-action="class">选择班级</button><select id="round" aria-label="选课批次"></select></div><label><input type="checkbox" id="lock-entry">开抢前倒计时 10 秒</label></div>
     <div class="scroll">
       <table><thead><tr><th>学年学期</th><th>选课名称</th><th>选课时间</th><th>操作</th></tr></thead>
-        <tbody><tr><td id="term"></td><td id="batch-title"></td><td title="模拟练习 · 全天开放">模拟练习 · 全天开放</td><td><button id="enter" class="primary">进入选课</button></td></tr></tbody>
+        <tbody><tr><td id="term"></td><td id="batch-title"></td><td id="round-time"></td><td><button id="enter" class="primary">进入选课</button></td></tr></tbody>
       </table>
     </div>
+    <small id="round-info"></small>
   </section>
   <div class="split bottom"><small id="source-note"></small><small>非官方练习工具 · 不连接教务系统</small></div>
 </main>
@@ -358,7 +363,8 @@ SOFTWARE.
         <div class="row">
           <label><input name="sfym" type="checkbox" value="true">隐藏模拟已满的课堂</label>
           <label><input name="sfct" type="checkbox" value="true" checked>过滤冲突课程</label>
-          <label class="muted"><input type="checkbox" disabled>过滤限选课程（无资格数据）</label>
+          <label id="scope-label" hidden><input id="scope" type="checkbox" checked><span id="scope-text"></span></label>
+          <label id="eligibility" class="muted"><input type="checkbox" disabled>过滤限选课程（无资格数据）</label>
           <small id="capacity-note">0 仅表示模拟已满。点余量看来源，实际名额以教务系统为准。</small>
         </div>
         <button type="button" data-action="rules">选课规则</button>
@@ -414,7 +420,7 @@ SOFTWARE.
     <div id="class-list"></div>
     <div id="class-summary" role="status"></div>
   </div>
-  <footer><button data-action="close">取消</button><button class="primary" id="class-apply" disabled>合并已选</button></footer>
+  <footer><button id="forget-class" hidden>解除班级</button><button data-action="close">取消</button><button class="primary" id="class-apply" disabled>合并已选</button></footer>
 </dialog>
 <dialog id="import">
   <div class="section-title"><h2>导入已有课程</h2><button class="close" aria-label="关闭" data-action="close">×</button></div>
@@ -451,6 +457,11 @@ SOFTWARE.
   </div>
   <footer><button data-action="close" class="primary">知道了</button></footer>
 </dialog>
+<dialog id="expired" aria-labelledby="expired-title">
+  <div class="section-title"><h2 id="expired-title">模拟会话已失效</h2></div>
+  <div class="content"><p id="expired-reason"></p><small>请重新进入选课，核对已选结果后再操作。</small></div>
+  <footer><button id="reenter" class="primary">返回轮次</button></footer>
+</dialog>
 <dialog id="confirm">
   <div class="section-title"><h2 id="confirm-title">操作确认</h2></div>
   <div class="content"><p id="confirm-detail"></p></div>
@@ -467,7 +478,7 @@ const DAY_CN = ['','星期一','星期二','星期三','星期四','星期五','
 const modes = {
   normal: ['正常选课', '有容量记录时按容量减已选人数计算，缺失时估算或模拟。选课时还会检查时间冲突和学分上限。'],
   rush: ['热门抢课', '初始模拟余量较少，练习中随机增减。点「查询」查看最新模拟名额。'],
-  super: ['超级模拟', '方案外选课需先查询。排队期间可能满员，超时后请点「刷新结果」核对。'],
+  super: ['超级模拟', '方案外选课需先查询。繁忙时请稍后重试，提交超时后点「刷新结果」。闲置 10 分钟或在另一窗口进入超级模拟会使本窗口失效。'],
   slow: ['高峰卡顿', '选课请求延迟 1.5 秒处理，按钮会显示加载状态。'],
   silent: ['点击无响应', '点击没有任何反馈，也不会新增课程。演练记录里可以检查点击是否发生。'],
   reject: ['排队后失败', '转圈等待后，系统会提示本次选课失败，不会占用名额。'],
@@ -486,7 +497,7 @@ function demoCatalog() {
   for (let n = 0; n < 192; n++) {
     const group = n < 120 ? 0 : n < 136 ? 1 : n < 168 ? 2 : 3;
     const code = 'DEMO' + String(101 + n).padStart(3,'0');
-    const name = n === 2 ? names[2] : names[n % names.length === 2 ? 4 : n % names.length];
+    const name = n===4 || n===5 ? '高等数学AⅡ' : n === 2 ? names[2] : names[n % names.length === 2 ? 4 : n % names.length];
     const day = (n * 3) % 7 + 1;
     const start = (n % 5) * 2 + 1;
     const weeks = Array.from({length:16},(_,i) => i + 1);
@@ -495,7 +506,7 @@ function demoCatalog() {
     rows.push({ id:code + '-01', code, name, tab:labels[group], category:group ? '选修' : '专业核心',
       teacher:'示例教师' + (n % 16 + 1), credit:n < 2 ? 5 : 2 + n % 3, slots,
       place:n ? '示例楼 ' + (101 + n % 20) : '', campus:n ? ['南校区','财院校区','科创港校区'][n % 3] : '',
-      openClass:n===191?'示例重修班':n<3?'示例专业2401-2403班':n===3?'示例专业2402班':'示例教学班 ' + (n+1), note:'', noticeType:'普通' });
+      openClass:n===191?'示例重修班':n<3?'示例专业2401-2403班':n===3?'示例专业2402班':n===4?'示例专业2601班':'示例教学班 ' + (n+1), note:'', noticeType:'普通' });
   }
   return rows;
 }
@@ -511,13 +522,51 @@ try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
   if (saved && Array.isArray(saved.enrolled) && Array.isArray(saved.extras)) {
     state = {...state,...saved,seatVersion};
+    if (saved.customLimit==null && ![26.5,26.75].includes(saved.maxCredits)) state.customLimit=true;
     if (saved.seatVersion!==seatVersion) state.remaining={};
     if (saved.seatVersion==null && saved.maxCredits===26.5 && term==='2026-2027-2') state.maxCredits=26.75;
   }
 } catch {}
 function findCourse(id) { return byId.get(id) || state.extras.find(c => c.id === id); }
 state.enrolled = state.enrolled.filter(id => findCourse(id));
+const ownerKey=storageKey+':active';
+let owner='',expired=false,lastAction=0;
+function expire(reason) {
+  if (expired) return;
+  expired=true; inFlight=null; searchNumber++;
+  clearTimeout(scheduleTimer);
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+  $('expired-reason').textContent=reason;
+  $('expired').showModal();
+}
+$('expired').oncancel=e=>e.preventDefault();
+$('reenter').onclick=()=>location.reload();
+function checkSession() {
+  if (expired) return false;
+  if (!owner) return true;
+  if (owner!=='local') try {
+    if (localStorage.getItem(ownerKey)!==owner) expire('另一窗口已进入模拟选课，本窗口停止提交。');
+  } catch {}
+  if (Date.now()-lastAction>=600000) expire('已连续 10 分钟未操作，本次模拟会话已超时。');
+  return !expired;
+}
+function startSession() {
+  lastAction=Date.now();
+  owner=crypto.getRandomValues(new Uint32Array(4)).join('-');
+  try { localStorage.setItem(ownerKey,owner); } catch { owner='local'; }
+}
+window.addEventListener('storage',e=>{
+  if (e.key===ownerKey || e.key===null) checkSession();
+});
+for (const type of ['pointerdown','keydown','wheel','click']) {
+  document.addEventListener(type,e=>{
+    if (!owner || $('expired').contains(e.target)) return;
+    if (checkSession()) lastAction=Date.now();
+    else { e.preventDefault(); e.stopImmediatePropagation(); }
+  },true);
+}
 function save() {
+  if (!checkSession()) return;
   try { localStorage.setItem(storageKey,JSON.stringify(unconfirmed || state)); }
   catch { $('source-note').textContent = '浏览器存储不可用，本次练习不会持久保存。'; }
 }
@@ -561,6 +610,48 @@ function action(row,label,cls,onclick) {
   cell(row).append(b);
   return b;
 }
+const classCourses=new Map();
+const spring=term==='2026-2027-2';
+const rounds=[
+  ['free','自由练习','全天开放'],
+  ['1','第一批 · 2022 级五年制、2023 级等','12月27日', [22,23]],
+  ['2','第二批 · 2024 级','12月28日',[24]],
+  ['3','第三批 · 2025 级','12月29日',[25]],
+  ['4','第四批 · 2026 级','12月30日',[26]],
+  ['5a','第五批 · 2026 级','12月31日 12:30–14:30',[26]],
+  ['5b','第五批 · 非 2026 级','12月31日 18:00–20:00',[22,23,24,25]],
+  ['math','高等数学改选 · 2026 级','2027年3月5日 12:30–17:30',[26]]
+];
+function gradeOf(name) { return Number(name?.match(/(\d\d)\d\d班$/)?.[1]); }
+function isMath(c) { return /^高等数学(?:[ABC]Ⅱ|D)$/.test(c.name); }
+function mathRound() { return spring && state.round==='math'; }
+function setupRounds() {
+  const grade=gradeOf(state.group);
+  const select=$('round');
+  select.replaceChildren();
+  for (const [id,name,,grades] of rounds) {
+    if (grades && (!spring || (grade && !grades.includes(grade)))) continue;
+    select.add(new Option(name,id));
+  }
+  select.value=state.round||'free';
+  if (!select.value) select.value='free';
+  state.round=select.value;
+  select.hidden=!spring;
+  $('choose-class').textContent=state.group||'选择班级';
+  const [id,name,time]=rounds.find(r=>r[0]===state.round);
+  $('batch-title').textContent=id==='free'?title:name;
+  $('round-time').textContent=/^[1-4]$/.test(id)?time+'\n12:30–14:30、18:00–19:00':time;
+  $('round-info').textContent=mathRound()?'仅练习高数改选。先退后选，名额可能被抢走。':
+    spring?'批次时间仅供参考，随时可练习。特殊情况补退选由学院办理。':'';
+  const scoped=!!state.group && !mathRound();
+  $('scope-text').textContent=state.group?'仅看'+state.group:'';
+  $('scope').checked=scoped;
+  for (const [i,button] of [...$('tabs').children].entries()) button.disabled=mathRound() && i!==0;
+}
+$('round').onchange=()=>{
+  state.round=$('round').value;
+  setupRounds(); save();
+};
 const practiceConflicts = new Set(labels.map(label => coursesInTab(label).find(c => c.slots.length && baseSeats(c)>0)?.id));
 
 function hash32(str) {
@@ -689,7 +780,13 @@ function coursesInTab(tabLabel) {
 }
 
 function listFor(tab, q) {
-  let items = coursesInTab(tab);
+  let items=coursesInTab(tab);
+  if (mathRound()) {
+    const own=[...(classCourses.get(state.group)||[])].find(isMath);
+    items=tab===labels[0]?courses.filter(c=>isMath(c) && (!own || c.code===own.code)):[];
+  } else if (tab===labels[0] && state.group && $('scope').checked) {
+    items=[...classCourses.get(state.group)].filter(c=>c.tab===labels[0] || c.category==='专业选修');
+  }
   const kcxx = (q.get('kcxx') || '').trim().toLowerCase();
   const skls = (q.get('skls') || '').trim().toLowerCase();
   const skxq = q.get('skxq') ?? '';
@@ -804,7 +901,8 @@ function drawResults(late=false) {
     const row = element('tr');
     cell(row,c.code); cell(row,c.name,'clamp'); cell(row,c.credit); cell(row,c.teacher,'clamp');
     cell(row,fmtSksj(c.slots)||'待定','multiline'); cell(row,c.campus||'待定');
-    action(row,'退选','danger',() => drop(c));
+    if (mathRound() && !isMath(c)) cell(row,'非本轮');
+    else action(row,'退选','danger',() => drop(c));
     $('enrolled').append(row);
   }
   if (!selected.length) {
@@ -845,7 +943,7 @@ async function syncSelection(late=false) {
   $('workspace').classList.add('syncing');
   table.setAttribute('aria-busy','true');
   await new Promise(resolve=>setTimeout(resolve,state.scenario==='super'?650+Math.random()*550:350));
-  if (inFlight!==op) return;
+  if (inFlight!==op || !checkSession()) return;
   inFlight=null;
   $('workspace').classList.remove('syncing');
   table.removeAttribute('aria-busy');
@@ -856,7 +954,9 @@ async function syncSelection(late=false) {
 function resetQuery() {
   searchNumber++;
   const form = $('filters');
+  const scope=$('scope').checked;
   form.reset();
+  $('scope').checked=scope;
   form.elements.sfct.checked = state.scenario !== 'conflict';
   const button=form.querySelector('[type=submit]');
   button.disabled=false;
@@ -879,11 +979,14 @@ function setTab(name) {
       else if (offset+button.offsetWidth>nav.clientWidth) nav.scrollLeft+=offset+button.offsetWidth-nav.clientWidth;
     }
   }
+  $('scope-label').hidden=!state.group || tab!==labels[0] || mathRound();
+  $('eligibility').hidden=!$('scope-label').hidden;
   $('gg-type').hidden = tab !== labels[2];
   resetQuery();
 }
 
 function pending() {
+  if (!checkSession()) return true;
   if (inFlight?.syncing) { notify('正在刷新课表，请稍候。'); return true; }
   if (inFlight) { notify('正在等待本次选课结果，请稍候。'); return true; }
   if (unconfirmed) { notify('上次提交结果未知，请先刷新结果。','error'); return true; }
@@ -892,6 +995,8 @@ function pending() {
 function mode(name) {
   if (pending()) { stats(); return; }
   if (state.scenario!==name) state.remaining = {};
+  if (!$('workspace').hidden && name==='super' && !owner) startSession();
+  if (name!=='super') owner='';
   state.scenario=name;
   save(); stats(); resetQuery();
 }
@@ -902,12 +1007,14 @@ function setLimit(input) {
     notify('学分上限应在 6 到 40 之间。','error');
     return;
   }
-  state.maxCredits=max;
+  state.maxCredits=max; state.customLimit=true;
   save(); stats();
 }
 function decline(c) {
   if (state.countdownEndsAt>Date.now()) return '选课尚未开始，请等待倒计时结束。';
+  if (mathRound() && !isMath(c)) return '本轮仅限高等数学改选。';
   if (state.enrolled.includes(c.id)) return '已选过该课堂。';
+  if (mathRound() && state.enrolled.some(id=>isMath(findCourse(id)))) return '高数改选需先退掉原高数课堂。';
   if (remainOf(c)<=0) return '本次练习的模拟名额已满，实际名额请看教务系统。';
   const conflict = conflictName(c);
   if (conflict) return '与“'+conflict+'”冲突。';
@@ -934,7 +1041,7 @@ async function enroll(c) {
     inFlight = op;
     drawCandidates();
     await new Promise(resolve => setTimeout(resolve,delay));
-    if (inFlight!==op) return;
+    if (inFlight!==op || !checkSession()) return;
     inFlight=null;
   }
   if (fault==='lost') {
@@ -977,6 +1084,8 @@ async function enroll(c) {
   notify(error ? '选课失败，'+error : '选课成功',error?'error':'success');
 }
 function drop(c) {
+  if (mathRound() && !isMath(c)) { notify('本轮仅限高等数学改选。','error'); return; }
+  if (state.countdownEndsAt>Date.now()) { notify('选课尚未开始，请等待倒计时结束。','error'); return; }
   if (pending() || $('filters').querySelector('[type=submit]').disabled) return;
   confirmAction('退选确认','确认退选“'+c.name+'”吗？'+(competitive()?'退选释放的名额可能被其他模拟学生选走。':''),() => {
     state.enrolled=state.enrolled.filter(id=>id!==c.id);
@@ -992,8 +1101,7 @@ function drop(c) {
     syncSelection(); notify('退课成功！','success');
   });
 }
-const classCourses=new Map();
-function openClasses() {
+function indexClasses() {
   if (!classCourses.size) {
     for (const c of courses) {
       for (const part of (c.openClass||'').split(/[,，、;；]/)) {
@@ -1012,7 +1120,12 @@ function openClasses() {
       $('class-names').append(new Option(name,name));
     }
   }
-  $('class-name').value='';
+}
+function openClasses() {
+  if (pending()) return;
+  indexClasses();
+  $('class-name').value=state.group||'';
+  $('forget-class').hidden=!state.group;
   showClass();
   $('classes').showModal();
   $('class-name').focus();
@@ -1051,29 +1164,48 @@ function summarizeClass() {
     if (other) warnings.push(c.name+'与'+other.name+'冲突');
     all.push(c);
   }
+  const group=$('class-name').value.trim().replace(/班$/,'')+'班';
+  if (state.group && state.group!==group && state.enrolled.length) warnings.push('原班已选课程会保留');
   const total=creditTotal(all.map(c=>c.id));
-  if (total>state.maxCredits) warnings.push('超过学分上限');
-  if (term==='2026-2027-2' && /26\d{2}班?$/.test($('class-name').value.trim()) && state.maxCredits===26.75)
-    warnings.push('2026 级可在练习设置中将上限改为 27.50 学分');
+  const grade=gradeOf(group);
+  const limit=spring && !state.customLimit?(grade===26?27.5:26.75):state.maxCredits;
+  if (total>limit) warnings.push('超过学分上限');
   $('class-summary').textContent=$('class-list').childElementCount ?
     '新增 '+add.length+' 个课堂，合计 '+total+' 学分。'+warnings.join('；') :
     $('class-name').value?'未匹配到班级，请从候选中选择或手动导入。':'输入班级后可勾选课程，不会替换已有课表。';
-  $('class-apply').disabled=!add.length;
+  $('class-apply').disabled=!$('class-list').childElementCount;
+  $('class-apply').textContent=add.length?'合并已选':'使用此班级';
 }
 $('class-name').oninput=showClass;
 $('class-list').onchange=summarizeClass;
 $('class-apply').onclick=()=>{
   if (pending()) return;
   const add=classSelection();
-  if (!add.length) return;
+  const name=$('class-name').value.trim().replace(/班$/,'')+'班';
+  if (!classCourses.has(name)) return;
   state.enrolled.push(...add.map(c=>c.id));
+  setGroup(name);
   record('按班级预置 '+add.length+' 个课堂');
   $('classes').close();
   for (const id of ['settings','import']) if ($(id).open) $(id).close();
-  drawAll(); notify('已合并 '+add.length+' 个课堂','success');
+  drawAll(); notify(add.length?'已合并 '+add.length+' 个课堂':'已设置班级范围','success');
+};
+function setGroup(group) {
+  state.group=group;
+  const grade=gradeOf(group);
+  state.round=spring && grade ? rounds.find(r=>r[3]?.includes(grade))?.[0] : 'free';
+  if (spring && !state.customLimit) state.maxCredits=grade===26?27.5:26.75;
+  setupRounds(); setTab(labels[0]); save();
+  if (!$('workspace').hidden) $('heading').textContent=$('batch-title').textContent;
+}
+$('forget-class').onclick=()=>{
+  setGroup('');
+  $('classes').close();
+  stats(); notify('已解除班级筛选，保留已选课程。');
 };
 function preset() {
   if (pending()) return;
+  if (mathRound()) { notify('请切换轮次后再更换示例课表。','error'); return; }
   const apply = () => {
     const picked = [];
     for (const c of coursesInTab(labels[0])) {
@@ -1105,7 +1237,7 @@ function tick() {
   }
 }
 function rushTick() {
-  if (!competitive() || state.countdownEndsAt>Date.now() || unconfirmed || $('workspace').hidden) return;
+  if (!checkSession() || !competitive() || state.countdownEndsAt>Date.now() || unconfirmed || $('workspace').hidden) return;
   for (let i=0;i<6;i++) {
     const c=courses[Math.floor(Math.random()*courses.length)];
     if (!c || c.id===inFlight?.id || state.enrolled.includes(c.id)) continue;
@@ -1306,24 +1438,37 @@ function reset() {
   confirmAction('清空练习','确定清空本轮的已选课程、导入记录、倒计时和演练记录吗？',()=>{
     inFlight=null; unconfirmed=false; searchNumber++;
     $('workspace').classList.remove('syncing');
-    state={...defaults(),scenario:state.scenario,maxCredits:state.maxCredits};
+    state={...defaults(),scenario:state.scenario,...(state.customLimit?{maxCredits:state.maxCredits,customLimit:true}:{})};
+    setupRounds(); setTab(tab); $('heading').textContent=title;
     $('lock-entry').checked=false;
     $('countdown').hidden=true;
     $('import-text').value=''; $('import-file').value=''; invalidatePreview();
-    save(); resetQuery(); stats(); drawResults(); notify('已清空本轮练习');
+    save(); stats(); drawResults(); notify('已清空本轮练习');
   });
 }
 async function enter() {
   if (state.scenario==='super') {
+    try {
+      const latest=JSON.parse(localStorage.getItem(storageKey));
+      if (latest?.scenario==='super') {
+        state={...defaults(),...latest};
+        if (state.group) indexClasses();
+        setupRounds();
+      }
+    } catch {}
+    startSession();
     const button=$('enter');
+    $('entry').inert=true;
     button.disabled=true;
     button.replaceChildren(element('i',null,'spin'),'排队中，请勿刷新…');
     await new Promise(r=>setTimeout(r,850+Math.floor(Math.random()*1100)));
+    if (!checkSession()) return;
+    $('entry').inert=false;
     button.textContent='进入选课';
     button.disabled=false;
   }
   $('entry').hidden=true; $('workspace').hidden=false;
-  $('heading').textContent=title;
+  $('heading').textContent=$('batch-title').textContent;
   $('workspace').classList.remove('expanded'); $('expand').textContent='展开';
   if ($('lock-entry').checked) { countdown(); $('lock-entry').checked=false; }
   setTab(labels[0]); drawAll(); tick(); window.scrollTo(0,0);
@@ -1331,6 +1476,7 @@ async function enter() {
 function back() {
   if (pending()) return;
   searchNumber++;
+  owner='';
   $('entry').hidden=false; $('workspace').hidden=true;
   $('heading').textContent='湖南大学模拟选课中心';
   if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
@@ -1412,12 +1558,18 @@ filters.onsubmit=async e=>{
     button.replaceChildren(element('i',null,'spin'),'查询中');
     $('tableDivWarp').setAttribute('aria-busy','true');
     await new Promise(r=>setTimeout(r,500+Math.floor(Math.random()*1400)));
-    if (ticket!==searchNumber) return;
+    if (ticket!==searchNumber || !checkSession()) return;
     $('tableDivWarp').removeAttribute('aria-busy');
     button.disabled=false;
     button.textContent='查询';
     if (inFlight || unconfirmed) return;
-    if (Math.random()<.12) {
+    const failure=Math.random();
+    if (failure>=.12 && failure<.18) {
+      record('服务器繁忙，查询未执行');
+      notify('服务器繁忙，查询未执行，请稍后重试。','error');
+      return;
+    }
+    if (failure<.12) {
       record('查询超时，未更新列表');
       notify(query===null?'查询超时，请重试。':'查询超时，仍显示上次结果，请重试。','error');
       return;
@@ -1430,7 +1582,13 @@ $('prev').onclick=()=>{ page--; drawCandidates(); $('tableDivWarp').scrollTop=0;
 $('next').onclick=()=>{ page++; drawCandidates(); $('tableDivWarp').scrollTop=0; };
 $('size').onchange=()=>{ page=1; drawCandidates(); };
 $('pageNumber').onchange=e=>{ page=Math.trunc(+e.target.value)||1; drawCandidates(); };
-$('term').textContent=term; $('batch-title').textContent=title;
+$('term').textContent=term;
+if (state.group) {
+  indexClasses();
+  if (!classCourses.has(state.group)) state.group='';
+}
+setupRounds();
+$('scope').onchange=()=>{page=1;drawCandidates();};
 $('meta-info').textContent=(embedded?'本学期':'示例课程')+' · '+courses.length+' 条';
 $('source-note').textContent=embedded?'课程来自学期参考清单。余量仅供模拟，0 不代表真实课堂已满。':'当前使用虚构的示例课程，不能作为真实开课依据。';
 $('download').hidden=location.protocol==='file:';
@@ -1439,6 +1597,7 @@ $('download').download='hnu-选课模拟器-'+term+'.html';
 stats(); tick();
 setInterval(tick,100);
 setInterval(rushTick,2200);
+setInterval(()=>{ if (owner && !expired) checkSession(); },1000);
 </script>
 </body>
 </html>

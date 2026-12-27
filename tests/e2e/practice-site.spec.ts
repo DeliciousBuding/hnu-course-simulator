@@ -353,3 +353,75 @@ test('选退课局部刷新，冲突行消失并恢复，重修按标记分列',
   await expect(page.locator('#candidates tr')).toHaveCount(1);
   await expect(page.locator('#candidates')).toContainText('示例重修班');
 });
+
+test('选班自动匹配年级批次，主修范围可解除并在重载后恢复',async ({page})=>{
+  await page.goto('/hnu-course-simulator/');
+  await page.locator('#choose-class').click();
+  await page.locator('#class-name').fill('示例专业2402班');
+  await page.locator('#class-apply').click();
+  await expect(page.locator('#round')).toHaveValue('2');
+  await expect(page.locator('#round option')).toHaveCount(3);
+  await page.locator('#round').selectOption('5b');
+  await page.reload();
+  await expect(page.locator('#round')).toHaveValue('5b');
+  await page.locator('#enter').click();
+  await expect(page.locator('#count')).toHaveText('共 4 条');
+  await page.locator('#scope').uncheck();
+  await expect(page.locator('#candidates tr').first()).toBeVisible();
+  expect(await page.locator('#candidates tr').count()).toBeGreaterThan(4);
+  await page.locator('#scope').check();
+  await expect(page.locator('#count')).toHaveText('共 4 条');
+  await page.getByRole('tab',{name:'通识选修课'}).click();
+  await expect(page.locator('#scope')).toBeHidden();
+  await expect(page.locator('#count')).toHaveText('共 27 条');
+  await page.locator('[name=sfct]').uncheck();
+  await page.locator('#filters [type=submit]').click();
+  await expect(page.locator('#count')).toHaveText('共 32 条');
+});
+
+test('高数改选按班级限定课程，退课后可重新选课',async ({page})=>{
+  await page.goto('/hnu-course-simulator/');
+  await page.locator('#choose-class').click();
+  await page.locator('#class-name').fill('示例专业2601班');
+  await page.locator('#class-apply').click();
+  await expect(page.locator('#round')).toHaveValue('4');
+  await expect(page.locator('#entry-limit')).toHaveValue('27.5');
+  await page.locator('#round').selectOption('math');
+  await page.locator('#enter').click();
+  await expect(page.getByRole('tab',{name:'通识选修课'})).toBeDisabled();
+  await expect(page.locator('#candidates tr')).toHaveCount(1);
+  await expect(page.locator('#candidates')).toContainText('高等数学AⅡ');
+  await page.locator('#enrolled button').click();
+  await page.locator('#confirm-ok').click();
+  await expect(page.locator('#enrolled button')).toHaveCount(0);
+  await expect(page.locator('#candidates button.primary')).toHaveCount(1);
+});
+
+test('超级模拟新窗口使旧窗口的排队请求失效',async ({page,context})=>{
+  await enter(page,'super');
+  const other=await context.newPage();
+  await other.goto(page.url());
+  await page.evaluate(()=>{Math.random=()=>.8;});
+  await first(page).click();
+  await expect(first(page)).toBeDisabled();
+  await other.locator('#enter').click();
+  await expect(page.locator('#expired')).toBeVisible();
+  await expect(other.locator('#workspace')).toBeVisible();
+  await page.locator('#reenter').click();
+  await expect(page.locator('#entry-selected')).toContainText('已选 0 门');
+  await expect(other.locator('#expired')).toBeHidden();
+});
+
+test('超级模拟查询繁忙保持列表，十分钟空闲失效可重进',async ({page})=>{
+  await page.clock.install();
+  await enter(page,'super');
+  await page.evaluate(()=>{Math.random=()=>.15;});
+  await page.locator('[name=kcxx]').fill('不会匹配');
+  await page.locator('#filters [type=submit]').click();
+  await expect(page.locator('#message')).toContainText('服务器繁忙');
+  await expect(page.locator('#count')).toHaveText('共 120 条');
+  await page.clock.fastForward(601000);
+  await expect(page.locator('#expired')).toBeVisible();
+  await page.locator('#reenter').click();
+  await expect(page.locator('#entry')).toBeVisible();
+});
