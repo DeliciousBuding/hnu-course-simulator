@@ -1,9 +1,10 @@
 const origin = 'https://deliciousbuding.github.io';
 const fields = ['views','normal','rush','super','drills','presets','imports','downloads',
-  'attempts','successes','conflicts','timeouts','seconds','errors'];
+  'attempts','successes','conflicts','timeouts','seconds','errors',
+  'firstVisits','browserDays','smallScreen','mediumScreen','largeScreen','drops','full','creditCap','contested',
+  'rejected','silent','queries','outside','queryFailures','refreshes','exports','expired'];
 const insert = `INSERT INTO daily(day,${fields}) VALUES (?,${fields.map(()=>'?')})
   ON CONFLICT(day) DO UPDATE SET ${fields.map(k=>k+'='+k+'+excluded.'+k)}`;
-const sums = fields.map(k=>'COALESCE(SUM('+k+'),0) AS '+k).join(',');
 const headers = {
   'Access-Control-Allow-Origin':origin, 'Cache-Control':'no-store',
   'X-Content-Type-Options':'nosniff'
@@ -14,7 +15,11 @@ function valid(data) {
   const keys=Object.keys(data);
   if (!keys.length || keys.some(k=>!fields.includes(k) || !Number.isSafeInteger(data[k]) ||
       data[k]<1 || data[k]>(k==='seconds'?86400:k==='views'?1:100))) return false;
-  return (data.successes||0)+(data.conflicts||0)<=(data.attempts||0) &&
+  const outcomes=['successes','conflicts','full','creditCap','contested','rejected','silent'];
+  return outcomes.reduce((sum,k)=>sum+(data[k]||0),0)<=(data.attempts||0) &&
+    (data.firstVisits||0)<=(data.browserDays||0) &&
+    (data.browserDays||0)<=(data.views||0) &&
+    (data.smallScreen||0)+(data.mediumScreen||0)+(data.largeScreen||0)<=(data.views||0) &&
     (data.timeouts||0)<=(data.attempts||0);
 }
 
@@ -33,17 +38,17 @@ export default {
       if (write) {
         if (!/^text\/plain(;|$)/i.test(request.headers.get('Content-Type')||'')) return reply(415);
         const length=Number(request.headers.get('Content-Length'));
-        if (!length || length>512) return reply(413);
+        if (!length || length>1024) return reply(413);
         const data=await request.json().catch(()=>null);
         if (!valid(data)) return reply(400);
         await env.DB.prepare(insert).bind(day,...fields.map(k=>data[k]||0)).run();
-        return reply(204);
+        if (!data.views) return reply(204);
       }
-      const rows=await env.DB.prepare(`SELECT ${sums} FROM daily WHERE day=?
-        UNION ALL SELECT ${sums} FROM daily`).bind(day).all();
-      const [today,total]=rows.results;
-      for (const row of [today,total]) row.practices=row.normal+row.rush+row.super+row.drills;
-      return Response.json({day,today,total},{headers});
+      const result=await env.DB.prepare(`SELECT
+        COALESCE(SUM(CASE WHEN day=? THEN browserDays ELSE 0 END),0) AS today,
+        COALESCE(SUM(firstVisits),0) AS total FROM daily`).bind(day).all();
+      const {today,total}=result.results[0];
+      return Response.json({today,total},{headers});
     } catch { return reply(503); }
   }
 };

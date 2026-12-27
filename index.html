@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="demo-term" content="2026-2027-2">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src https://hnu-course-stats.tokendance.workers.dev/stats; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src https://hnu-stats.delicious233.com/stats; form-action 'none'; base-uri 'none'">
 <title>HNU 选课模拟器</title>
 <link rel="icon" href="data:,">
 <style>
@@ -72,11 +72,6 @@ h3{font-size:15px}
 #entry .modes span:not(.warn){color:var(--dim);font-size:13px;line-height:1.7}
 #entry .hint{padding:10px 14px;background:#e8effb;color:#415e8c;border-radius:5px;font-size:13px}
 #entry .bottom{margin-top:16px}
-#usage{margin-top:12px;font-size:13px;color:var(--dim)}
-#usage button{padding:3px 8px;color:var(--blue)}
-#usage-table{width:100%;min-width:0;table-layout:auto}
-#usage-table :is(th,td){padding:5px 10px;text-align:right}
-#usage-table :first-child:is(th,td){text-align:left}
 #workspace{padding:10px 12px;display:grid;gap:10px;grid-template-rows:minmax(0,1fr) minmax(190px,36%);height:calc(100dvh - 56px);min-height:540px}
 #workspace.expanded{grid-template-rows:minmax(340px,1fr)}
 .expanded #overview{display:none}
@@ -371,11 +366,7 @@ SOFTWARE.
     </div>
     <small id="round-info"></small>
   </section>
-  <div class="split" id="usage" hidden>
-    <div class="actions"><span id="usage-line"></span><button id="usage-open">查看统计</button></div>
-    <label><input type="checkbox" id="usage-opt">参与匿名统计（不含班级和课表）</label>
-  </div>
-  <div class="split bottom"><small id="source-note"></small><small>非官方练习工具 · 不连接教务系统</small></div>
+  <div class="split bottom"><small id="source-note"></small><small id="usage-line" title="按浏览器估算，今日按北京时间计算" hidden></small><small>非官方练习工具 · 不连接教务系统</small></div>
 </main>
 
 <main id="workspace" hidden>
@@ -443,6 +434,7 @@ SOFTWARE.
     <label>练习场景<select id="entry-mode"></select></label>
     <p class="muted" id="mode-help"></p>
     <label>学分上限<input type="number" id="entry-limit" value="26.75" min="6" max="40" step="0.25" style="width:86px"></label>
+    <label id="usage-pref" hidden>匿名使用统计<select id="usage-opt"><option value="on">开启</option><option value="off">关闭</option></select><small>只汇总次数和时长，不含班级、课表。</small></label>
     <small id="limit-note" hidden>本学期一般上限为 26.75 学分，2026 级为 27.50 学分。获批的特殊情况以学校通知为准。</small>
     <div class="actions"><button data-action="preset">示例 5 门课</button><button data-action="class">按班级预置</button><button data-action="rules">选课规则</button></div>
   </div>
@@ -496,14 +488,6 @@ SOFTWARE.
   </div>
   <footer><button data-action="close" class="primary">知道了</button></footer>
 </dialog>
-<dialog id="usage-dialog" aria-labelledby="usage-title">
-  <div class="section-title"><h2 id="usage-title">全站练习统计</h2><button class="close" aria-label="关闭" data-action="close">×</button></div>
-  <div class="content">
-    <small id="usage-status" role="status"></small>
-    <table id="usage-table" hidden><thead><tr><th>项目</th><th>今日</th><th>累计</th></tr></thead><tbody id="usage-rows"></tbody></table>
-    <small>按北京时间汇总参与统计的在线练习次数，不代表人数。仅发送计数和前台练习秒数，不上传班级、课表或错误原文。关闭后不再上报。离线版不联网。</small>
-  </div>
-</dialog>
 <dialog id="expired" aria-labelledby="expired-title">
   <div class="section-title"><h2 id="expired-title">模拟会话已失效</h2></div>
   <div class="content"><p id="expired-reason"></p><small>请重新进入选课，核对已选结果后再操作。</small></div>
@@ -526,22 +510,27 @@ const usage=(()=>{
   const noop=()=>{};
   if (location.origin!=='https://deliciousbuding.github.io' || !['/hnu-course-simulator/','/hnu-course-simulator/index.html'].includes(location.pathname))
     return {count:noop,start:noop,end:noop};
-  const endpoint='https://hnu-course-stats.tokendance.workers.dev/stats';
+  const endpoint='https://hnu-stats.delicious233.com/stats';
   const pref='hnu-simulator:usage';
   const opt=$('usage-opt');
   const options={credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'};
-  let batch={},timer,active=false,since=0,reading=0,viewed=false;
-  $('usage').hidden=false;
-  try { opt.checked=localStorage.getItem(pref)!=='off' && !navigator.globalPrivacyControl && navigator.doNotTrack!=='1'; } catch {}
+  let batch={},timer,active=false,since=0,viewed=false;
+  $('usage-pref').hidden=false;
+  opt.value='off';
+  try {
+    const saved=localStorage.getItem(pref);
+    if (saved==='on' || (saved!=='off' && !navigator.globalPrivacyControl && navigator.doNotTrack!=='1')) opt.value='on';
+  } catch {}
+  function enabled() { return opt.value==='on'; }
   function count(key,n=1) {
-    if (!opt.checked || !n) return;
+    if (!enabled() || !n) return;
     if (key==='attempts' && batch.attempts>=100) flush();
     batch[key]=Math.min((batch[key]||0)+n,key==='seconds'?86400:key==='views'?1:100);
     if (!timer) timer=setTimeout(flush,5000);
   }
   function flush() {
     clearTimeout(timer);timer=0;
-    if (!opt.checked || !Object.keys(batch).length) return;
+    if (!enabled() || !Object.keys(batch).length) return;
     const body=JSON.stringify(batch);
     batch={};
     try { fetch(endpoint,{...options,method:'POST',body,keepalive:true}).catch(noop); } catch {}
@@ -551,7 +540,7 @@ const usage=(()=>{
     since=0;
   }
   function resume() {
-    if (active && opt.checked && !document.hidden && !since) since=performance.now();
+    if (active && enabled() && !document.hidden && !since) since=performance.now();
   }
   function start(mode) {
     active=true;resume();
@@ -559,19 +548,47 @@ const usage=(()=>{
     flush();
   }
   function end() { pause();active=false;flush(); }
+  async function visit() {
+    if (!enabled()) return;
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),12000);
+    try {
+      const day=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+      const last=localStorage.getItem(pref+':day');
+      const data={views:1,[innerWidth<=600?'smallScreen':innerWidth<=1024?'mediumScreen':'largeScreen']:1};
+      if (last!==day) data.browserDays=1;
+      if (!last) data.firstVisits=1;
+      const res=await fetch(endpoint,{...options,method:'POST',body:JSON.stringify(data),
+        keepalive:true,signal:controller.signal});
+      if (!res.ok) return;
+      const {today,total}=await res.json();
+      if (!Number.isSafeInteger(today) || !Number.isSafeInteger(total)) return;
+      localStorage.setItem(pref+':day',day);
+      if (!enabled()) return;
+      $('usage-line').textContent='今日访问约 '+today.toLocaleString('zh-CN')+' 人 · 累计访问约 '+total.toLocaleString('zh-CN')+' 人';
+      $('usage-line').hidden=false;
+    } catch {} finally { clearTimeout(timeout); }
+  }
   function apply() {
-    if (opt.checked) {
-      if (!viewed) { count('views');viewed=true; }
+    if (enabled()) {
+      if (viewed && $('usage-line').textContent) $('usage-line').hidden=false;
+      if (!viewed) {
+        viewed=true;
+        if (navigator.locks) navigator.locks.request(pref,visit).catch(noop);
+        else visit();
+      }
       resume();
-    } else { batch={};since=0;clearTimeout(timer);timer=0; }
+    } else {
+      batch={};since=0;clearTimeout(timer);timer=0;
+      $('usage-line').hidden=true;
+    }
   }
   opt.onchange=()=>{
-    try { localStorage.setItem(pref,opt.checked?'on':'off'); } catch {}
+    try { localStorage.setItem(pref,opt.value); } catch {}
     apply();
-    if (opt.checked) read();
   };
   window.addEventListener('storage',e=>{
-    if (e.key===pref && e.newValue==='off') {opt.checked=false;apply();}
+    if (e.key===pref && e.newValue==='off') {opt.value='off';apply();}
   });
   document.addEventListener('visibilitychange',()=>{
     if (document.hidden) {pause();flush();} else resume();
@@ -581,41 +598,7 @@ const usage=(()=>{
   window.addEventListener('error',()=>count('errors'));
   window.addEventListener('unhandledrejection',()=>count('errors'));
   $('download').addEventListener('click',()=>{count('downloads');flush();});
-  const fields={views:'访问次数',practices:'进入练习',normal:'正常选课',rush:'热门抢课',super:'超级模拟',drills:'专项演练',
-    attempts:'选课尝试',successes:'选课成功',conflicts:'冲突拦截',timeouts:'提交超时',presets:'班级预置',imports:'课表导入',
-    downloads:'下载点击',seconds:'前台练习分钟',errors:'页面异常'};
-  async function read() {
-    const ticket=++reading;
-    const controller=new AbortController();
-    const timeout=setTimeout(()=>controller.abort(),4500);
-    $('usage-table').hidden=true;
-    $('usage-status').textContent='正在读取统计…';
-    try {
-      const response=await fetch(endpoint,{...options,signal:controller.signal});
-      if (!response.ok) throw Error();
-      const {today,total,day}=await response.json();
-      if (ticket!==reading) return;
-      const rows=document.createDocumentFragment();
-      for (const [key,label] of Object.entries(fields)) {
-        const row=element('tr');cell(row,label);
-        for (const data of [today,total]) {
-          if (!Number.isSafeInteger(data[key])) throw Error();
-          cell(row,(key==='seconds'?Math.round(data[key]/60):data[key]).toLocaleString('zh-CN'));
-        }
-        rows.append(row);
-      }
-      $('usage-rows').replaceChildren(rows);
-      $('usage-table').hidden=false;
-      $('usage-line').textContent='今日练习 '+today.practices+' 次 · 累计练习 '+total.practices+' 次';
-      $('usage-status').textContent=day+' · 刚刚更新';
-    } catch {
-      if (ticket!==reading) return;
-      $('usage-status').textContent='统计暂时不可用，稍后重新打开即可。';
-      $('usage-line').textContent='';$('usage-table').hidden=true;
-    } finally { clearTimeout(timeout); }
-  }
-  $('usage-open').onclick=()=>{ $('usage-dialog').showModal();read(); };
-  apply();if (opt.checked) read();
+  apply();
   return {count,start,end};
 })();
 const DAY_CN = ['','星期一','星期二','星期三','星期四','星期五','星期六','星期日'];
@@ -677,6 +660,7 @@ const ownerKey=storageKey+':active';
 let owner='',expired=false,lastAction=0;
 function expire(reason) {
   if (expired) return;
+  usage.count('expired');
   usage.end();
   expired=true; inFlight=null; searchNumber++;
   clearTimeout(scheduleTimer);
@@ -1167,15 +1151,24 @@ function conflictError(c) {
   const name=conflictName(c);
   return name?'与“'+name+'”冲突。':'';
 }
-function decline(c) {
+function decline(c,report=false) {
   if (state.countdownEndsAt>Date.now()) return '选课尚未开始，请等待倒计时结束。';
   if (mathRound() && !isMath(c)) return '本轮仅限高等数学改选。';
   if (state.enrolled.includes(c.id)) return '已选过该课堂。';
   if (mathRound() && state.enrolled.some(id=>isMath(findCourse(id)))) return '高数改选需先退掉原高数课堂。';
-  if (remainOf(c)<=0) return '本次练习的模拟名额已满，实际名额请看教务系统。';
+  if (remainOf(c)<=0) {
+    if (report) usage.count('full');
+    return '本次练习的模拟名额已满，实际名额请看教务系统。';
+  }
   const conflict=conflictError(c);
-  if (conflict) return conflict;
-  if (state.scenario==='credit-cap' || creditTotal([...state.enrolled,c.id])>state.maxCredits) return '超过当前学分上限。';
+  if (conflict) {
+    if (report) usage.count('conflicts');
+    return conflict;
+  }
+  if (state.scenario==='credit-cap' || creditTotal([...state.enrolled,c.id])>state.maxCredits) {
+    if (report) usage.count('creditCap');
+    return '超过当前学分上限。';
+  }
   return '';
 }
 function outcome() {
@@ -1190,6 +1183,7 @@ async function enroll(c) {
   const prefix = c.name+'（'+c.id+'）';
   if (fault==='silent') {
     usage.count('attempts');
+    usage.count('silent');
     record(prefix+' · 点击无响应，未发出请求');
     return;
   }
@@ -1213,14 +1207,15 @@ async function enroll(c) {
   }
   if (fault==='contested' && !decline(c)) {
     state.remaining[c.id]=0;
+    usage.count('contested');
     record(prefix+' · 排队期间剩余名额被其他模拟学生选完');
     drawAll();
     notify('排队期间名额已被选完，本次未选入。可重新查询其他课堂。','error');
     return;
   }
   const before = fault==='receipt' ? structuredClone(state) : null;
-  const error = fault==='reject' ? '系统繁忙，排队失败，请稍后重试。' : decline(c);
-  if (error && error===conflictError(c)) usage.count('conflicts');
+  const error = fault==='reject' ? '系统繁忙，排队失败，请稍后重试。' : decline(c,true);
+  if (fault==='reject') usage.count('rejected');
   if (!error) {
     usage.count('successes');
     state.remaining[c.id] = remainOf(c)-1;
@@ -1260,6 +1255,7 @@ function drop(c) {
         record(c.name+' · 退选释放的名额已被其他模拟学生选走');
       }
     }
+    usage.count('drops');
     record(c.name+' · 退选成功');
     syncSelection(); notify('退课成功！','success');
   });
@@ -1607,6 +1603,7 @@ $('apply').onclick=()=>{
   invalidatePreview();
 };
 function exportSelected() {
+  usage.count('exports');
   const blob=new Blob([JSON.stringify({term,enrolled:state.enrolled.map(findCourse)},null,2)],{type:'application/json'});
   const link=element('a');
   link.href=URL.createObjectURL(blob);
@@ -1620,6 +1617,7 @@ function refresh() {
   if (inFlight) { notify('请求仍在排队，请稍后核对。'); return; }
   if (unconfirmed) state=unconfirmed;
   unconfirmed=false;
+  usage.count('refreshes');
   drawAll(); record('刷新结果 · 已选 '+state.enrolled.length+' 门');
   notify('已刷新，当前已选 '+state.enrolled.length+' 门，共 '+creditTotal()+' 学分','success');
 }
@@ -1752,6 +1750,8 @@ filters.onsubmit=async e=>{
     notify('请选择星期及完整的起止节次。','error'); return;
   }
   if (pending()) return;
+  usage.count('queries');
+  if (tab===labels[3]) usage.count('outside');
   const ticket=++searchNumber;
   const button=filters.querySelector('[type=submit]');
   if (state.scenario==='super') {
@@ -1765,6 +1765,7 @@ filters.onsubmit=async e=>{
     button.textContent='查询';
     if (inFlight || unconfirmed) return;
     const failure=Math.random();
+    if (failure<.18) usage.count('queryFailures');
     if (failure>=.12 && failure<.18) {
       record('服务器繁忙，查询未执行');
       notify('服务器繁忙，查询未执行，请稍后重试。','error');

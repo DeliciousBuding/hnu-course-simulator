@@ -32,6 +32,20 @@ node scripts/publish-pages.mjs data/2026-2027-2.json
 
 官方线上版使用独立的 Cloudflare Worker。更新 Pages 不会更新 Worker。自行部署或直接打开本地 HTML 时默认不启用统计。
 
-维护者通过 Cloudflare 创建 D1 数据库，执行 `worker/schema.sql`，再把 `worker/index.mjs` 作为模块部署。绑定 D1 为 `DB`，绑定速率限制器为 `LIMIT`（独立命名空间，每个限流键每 60 秒 120 次）。关闭 Worker 请求日志。无需自定义域名。
+维护者通过 Cloudflare 创建 D1 数据库，执行 `worker/schema.sql`，再把 `worker/index.mjs` 作为模块部署。绑定 D1 为 `DB`，绑定速率限制器为 `LIMIT`（独立命名空间，每个限流键每 60 秒 120 次）。关闭 Worker 请求日志。当前线上入口为子域名 `hnu-stats.delicious233.com`，配置变更时同步更新 Worker 的来源、页面路径判断、接口地址和 CSP。
 
-`GET /stats` 返回北京时间今日和累计值。`POST /stats` 仅接受指定来源、最多 512 字节的纯文本 JSON 计数。域名变更时同步调整 Worker 的来源、页面路径判断、接口地址和 CSP。来源检查与限流仅减少滥用，不能验证每次计数都来自真实用户。
+`GET /stats` 及含访问计数的写入只返回 `today` 和 `total`。其余成功写入返回 204。`POST /stats` 只接受指定来源、最多 1024 字节的纯文本 JSON 计数。来源检查和限流不能验证每次计数都来自真实用户。
+
+详细数据直接在 D1 控制台查询。旧库升级时先用 `PRAGMA table_info(daily)` 核对 `worker/schema.sql`，新增列按原定义补齐，保留历史数据。下例返回近 30 个自然日的逐日数据，改为 -6 days 可查近 7 天。
+
+```sql
+SELECT day, browserDays, firstVisits, views,
+       normal + rush + super + drills AS practices,
+       attempts, successes, round(100.0 * successes / nullif(attempts, 0), 1) AS success_pct,
+       queries, queryFailures, drops, conflicts, full, creditCap, timeouts, errors
+FROM daily
+WHERE day >= date('now', '+8 hours', '-29 days')
+ORDER BY day DESC;
+```
+
+`firstVisits` 是首次访问浏览器，`browserDays` 是当日访问浏览器。旧版未采集的指标没有回填。小、中、大屏按页面加载时的 CSS 宽度分档，分界为 600 和 1024 像素。提交超时和成功可以同时计数。

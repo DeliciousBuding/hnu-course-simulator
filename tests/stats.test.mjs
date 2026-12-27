@@ -24,26 +24,31 @@ function api(t) {
 }
 test('daily increments aggregate without event records',async t=>{
   const {call,db}=api(t);
-  for (const data of [{views:1,super:1},{attempts:3,successes:1,conflicts:2,seconds:150},{super:1,imports:1}]) {
+  const visit=await call({views:1,super:1,browserDays:1,firstVisits:1,smallScreen:1});
+  assert.deepEqual(await visit.json(),{today:1,total:1});
+  for (const data of [{attempts:3,successes:1,conflicts:2,seconds:150},{super:1,imports:1,queries:3,queryFailures:1}]) {
     assert.equal((await call(data)).status,204);
   }
+  db.exec("UPDATE daily SET browserDays=4, firstVisits=2 WHERE day='2001-01-01'");
   const r=await call();
   assert.equal(r.headers.get('Access-Control-Allow-Origin'),origin);
-  const {today,total}=await r.json();
-  assert.equal(today.practices,2);
-  assert.equal(total.practices,4);
-  assert.equal(total.views,4);
-  assert.equal(total.seconds,150);
-  assert.equal(today.conflicts,2);
+  assert.deepEqual(await r.json(),{today:1,total:3});
+  assert.deepEqual(await (await call({views:1})).json(),{today:1,total:3});
+  assert.deepEqual(await (await call({views:1,browserDays:1})).json(),{today:2,total:3});
+  const values=db.prepare('SELECT * FROM daily WHERE imports=1').get();
+  assert.equal(values.super,2);
+  assert.equal(values.seconds,150);
+  assert.equal(values.conflicts,2);
+  assert.equal(values.queryFailures,1);
   assert.equal(db.prepare('SELECT count(*) AS n FROM daily').get().n,2);
 });
 test('reject extra fields, bad counts, cross-origin and throttled writes',async t=>{
   const {call,env}=api(t);
-  for(const bad of [{views:1,course:'abc'},{name:'test'},{errors:-1},{normal:1.4},{successes:2,attempts:1},{seconds:86401},null,[]]){
+  for(const bad of [{views:1,course:'abc'},{name:'test'},{firstVisits:1},{views:1,browserDays:2},{errors:-1},{normal:1.4},{successes:2,attempts:1},{seconds:86401},null,[]]){
     assert.equal((await call(bad)).status,400);
   }
   assert.equal((await call({views:1},'https://example.org')).status,403);
-  assert.equal((await (await call()).json()).today.views,0);
+  assert.deepEqual(await (await call()).json(),{today:0,total:0});
   env.LIMIT.limit=async()=>({success:false});
   assert.equal((await call({views:1})).status,429);
 });
