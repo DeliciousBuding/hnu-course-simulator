@@ -27,3 +27,11 @@ node scripts/publish-pages.mjs data/2026-2027-2.json
 脚本将压缩后的清单临时传入 Pages 环境。工作流校验 HTML 的 SHA-256 后，只发布一个入口文件。发布结束检查运行结果、环境中无残留的 `PAGES_CATALOG_` 临时值、部署中间产物已清理。在线核对下载件与本地成品的 SHA-256。
 
 任何访问者都可以保存网页和读取清单。不要把含真实数据的 HTML、源表或转换件提交到任何分支、PR、Release 或公开反馈。普通源码推送只运行检查，不会将示例数据部署到线上。
+
+## 可选的匿名统计
+
+官方线上版使用独立的 Cloudflare Worker。更新 Pages 不会更新 Worker。自行部署或直接打开本地 HTML 时默认不启用统计。
+
+维护者通过 Cloudflare 创建 D1 数据库，执行 `worker/schema.sql`，再把 `worker/index.mjs` 作为模块部署。绑定 D1 为 `DB`，绑定速率限制器为 `LIMIT`（独立命名空间，每个限流键每 60 秒 120 次）。关闭 Worker 请求日志。无需自定义域名。
+
+`GET /stats` 返回北京时间今日和累计值。`POST /stats` 仅接受指定来源、最多 512 字节的纯文本 JSON 计数。域名变更时同步调整 Worker 的来源、页面路径判断、接口地址和 CSP。来源检查与限流仅减少滥用，不能验证每次计数都来自真实用户。
