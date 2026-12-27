@@ -354,7 +354,7 @@ test('选退课局部刷新，冲突行消失并恢复，重修按标记分列',
   await expect(page.locator('#candidates')).toContainText('示例重修班');
 });
 
-test('选班自动匹配年级批次，主修范围可解除并在重载后恢复',async ({page})=>{
+test('选班后保留批次和跨班主修，只有实际冲突被过滤',async ({page})=>{
   await page.goto('/hnu-course-simulator/');
   await page.locator('#choose-class').click();
   await page.locator('#class-name').fill('示例专业2402班');
@@ -365,14 +365,22 @@ test('选班自动匹配年级批次，主修范围可解除并在重载后恢�
   await page.reload();
   await expect(page.locator('#round')).toHaveValue('5b');
   await page.locator('#enter').click();
-  await expect(page.locator('#count')).toHaveText('共 4 条');
-  await page.locator('#scope').uncheck();
-  await expect(page.locator('#candidates tr').first()).toBeVisible();
-  expect(await page.locator('#candidates tr').count()).toBeGreaterThan(4);
-  await page.locator('#scope').check();
-  await expect(page.locator('#count')).toHaveText('共 4 条');
+  const filters=page.locator('#filters');
+  await expect(page.locator('#enrolled button')).toHaveCount(4);
+  await expect(filters.getByRole('checkbox')).toHaveCount(3);
+  await expect(filters.locator('[name=sfym]')).not.toBeChecked();
+  await expect(filters.locator('[name=sfct]')).toBeChecked();
+  await expect(filters.getByRole('checkbox',{name:/过滤限选课程/})).toBeDisabled();
+  await expect(page.locator('#candidates')).toContainText('示例专业2601班');
+  const initial=await page.locator('#count').innerText();
+  await filters.locator('[name=sfct]').uncheck();
+  await filters.locator('[type=submit]').click();
+  await expect(page.locator('#count')).toHaveText('共 120 条');
+  await expect(page.locator('#candidates td.conflict:not(:empty)').first()).toBeVisible();
+  await filters.locator('[type=reset]').click();
+  await expect(page.locator('#count')).toHaveText(initial);
+  await expect(page.locator('#candidates')).toContainText('示例专业2601班');
   await page.getByRole('tab',{name:'通识选修课'}).click();
-  await expect(page.locator('#scope')).toBeHidden();
   await expect(page.locator('#count')).toHaveText('共 27 条');
   await page.locator('[name=sfct]').uncheck();
   await page.locator('#filters [type=submit]').click();
@@ -456,7 +464,7 @@ test('行政班下拉、搜索和键盘可用，换班只移除旧班自动预�
   await expect(page.locator('#count')).toHaveText('共 3 条');
 });
 
-test('只使用班级范围不强制选课，取消换班保留批次和已选',async ({page})=>{
+test('只设置班级不强制选课，取消换班保留批次和已选',async ({page})=>{
   await page.goto('/hnu-course-simulator/');
   await page.locator('#choose-class').click();
   await page.locator('#class-names').selectOption('示例专业2601班');

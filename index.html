@@ -389,10 +389,9 @@ SOFTWARE.
       </div>
       <div class="split">
         <div class="row">
-          <label><input name="sfym" type="checkbox" value="true">隐藏模拟已满的课堂</label>
+          <label><input name="sfym" type="checkbox" value="true">过滤已满课程</label>
           <label><input name="sfct" type="checkbox" value="true" checked>过滤冲突课程</label>
-          <label id="scope-label" hidden><input id="scope" type="checkbox" checked><span id="scope-text"></span></label>
-          <label id="eligibility" class="muted"><input type="checkbox" disabled>过滤限选课程（无资格数据）</label>
+          <label class="muted" title="缺少个人选课资格数据，无法判断限选条件"><input type="checkbox" disabled>过滤限选课程（无资格数据）</label>
           <small id="capacity-note">0 仅表示模拟已满。点余量看来源，实际名额以教务系统为准。</small>
         </div>
         <button type="button" data-action="rules">选课规则</button>
@@ -776,9 +775,6 @@ function setupRounds() {
   $('round-time').textContent=/^[1-4]$/.test(id)?time+'\n12:30–14:30、18:00–19:00':time;
   $('round-info').textContent=mathRound()?'仅练习高数改选。先退后选，名额可能被抢走。':
     spring?'批次时间仅供参考，随时可练习。特殊情况补退选由学院办理。':'';
-  const scoped=!!state.group && !mathRound();
-  $('scope-text').textContent=state.group?'仅看'+state.group:'';
-  $('scope').checked=scoped;
   for (const [i,button] of [...$('tabs').children].entries()) button.disabled=mathRound() && i!==0;
 }
 $('round').onchange=()=>{
@@ -918,8 +914,9 @@ function listFor(tab, q) {
     const own=[...(classCourses.get(state.group)||[])].find(isMath);
     items=tab===labels[0]?courses.filter(c=>isMath(c) && (!own || c.code===own.code)):[];
   } else if (tab===labels[0] && state.group) {
-    const own=[...classCourses.get(state.group)].filter(c=>c.tab===labels[0] || c.tab===labels[3]);
-    items=$('scope').checked?own:[...new Set([...items,...own])];
+    // 班级名单仅补充匹配课堂，不能据此排除其他班级。
+    const extra=[...classCourses.get(state.group)].filter(c=>c.tab===labels[3]);
+    items=items.concat(extra);
   }
   const kcxx = (q.get('kcxx') || '').trim().toLowerCase();
   const skls = (q.get('skls') || '').trim().toLowerCase();
@@ -1091,9 +1088,7 @@ async function syncSelection(late=false) {
 function resetQuery() {
   searchNumber++;
   const form = $('filters');
-  const scope=$('scope').checked;
   form.reset();
-  $('scope').checked=scope;
   form.elements.sfct.checked = state.scenario !== 'conflict';
   const button=form.querySelector('[type=submit]');
   button.disabled=false;
@@ -1116,8 +1111,6 @@ function setTab(name) {
       else if (offset+button.offsetWidth>nav.clientWidth) nav.scrollLeft+=offset+button.offsetWidth-nav.clientWidth;
     }
   }
-  $('scope-label').hidden=!state.group || tab!==labels[0] || mathRound();
-  $('eligibility').hidden=!$('scope-label').hidden;
   $('gg-type').hidden = tab !== labels[2];
   resetQuery();
 }
@@ -1379,7 +1372,7 @@ $('class-apply').onclick=()=>{
   record('按班级预置 '+add.length+' 个课堂'+(removed.length?'，移除原班 '+removed.length+' 个课堂':''));
   $('classes').close();
   for (const id of ['settings','import']) if ($(id).open) $(id).close();
-  drawAll(); notify(add.length?'已合并 '+add.length+' 个课堂':'已设置班级范围','success');
+  drawAll(); notify(add.length?'已合并 '+add.length+' 个课堂':'已设置班级','success');
 };
 function setGroup(group) {
   const changed=state.group!==group;
@@ -1395,7 +1388,7 @@ $('forget-class').onclick=()=>{
   state.autoIds=[];
   setGroup('');
   $('classes').close();
-  drawAll(); notify('已解除班级筛选，保留已选课程。');
+  drawAll(); notify('已解除班级，保留已选课程。');
 };
 function preset() {
   if (pending()) return;
@@ -1790,7 +1783,6 @@ if (state.group) {
   if (!classCourses.has(state.group)) state.group='';
 }
 setupRounds();
-$('scope').onchange=()=>{page=1;drawCandidates();};
 $('meta-info').textContent=(embedded?'本学期':'示例课程')+' · '+courses.length+' 条';
 $('source-note').textContent=embedded?'课程来自学期参考清单。余量仅供模拟，0 不代表真实课堂已满。':'当前使用虚构的示例课程，不能作为真实开课依据。';
 $('download').hidden=location.protocol==='file:';
