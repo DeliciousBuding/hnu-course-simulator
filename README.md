@@ -34,6 +34,8 @@ cargo run --manifest-path server/Cargo.toml
 
 打开 `http://127.0.0.1:4173/` 后，点击“抢课推荐”里的“登录”。登录后会显示姓名、学号、培养计划、已获学分、本期学分和优先级推荐。后端只在内存保存短期会话，不写入账号密码、短信验证码或 Cookie 文件。服务端依赖 [hnu_query](https://github.com/qnxg/hnu_query)，后端目录按其 AGPL-3.0 许可证发布。
 
+真实账户同步需要通过上面的地址访问，直接双击 `index.html` 只适合离线练习。
+
 GitHub Pages 仍然是纯静态版本，不能直接接收统一认证回调。要部署在线同步版，需要把 `server/` 部署到自己的 HTTPS 域名，并按学校统一认证的接入要求配置回调地址。
 
 ## 反馈与贡献

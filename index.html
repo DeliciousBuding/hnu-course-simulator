@@ -794,7 +794,15 @@ function toggleRecommendation() {
 
 let apiTfaRequired = false;
 async function apiRequest(path, options={}) {
-  const response = await fetch(path, {headers:{'Content-Type':'application/json',...(options.headers||{})},credentials:'include',...options});
+  let response;
+  try {
+    response = await fetch(path, {headers:{'Content-Type':'application/json',...(options.headers||{})},credentials:'include',...options});
+  } catch (cause) {
+    const message=location.protocol==='file:'
+      ? '请先运行 pnpm server，再打开 http://127.0.0.1:4173/'
+      : '无法连接本地服务，请确认 pnpm server 正在运行';
+    const error=Error(message); error.cause=cause; throw error;
+  }
   let body={};
   try { body=await response.json(); } catch {}
   if (!response.ok) {
