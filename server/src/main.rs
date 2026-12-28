@@ -362,6 +362,7 @@ fn mask_phone(phone: &str) -> String {
 fn login_error<E: std::error::Error>(error: hnu_query::Error<E>) -> String {
     match error {
         hnu_query::Error::Other(value) => value.to_string(),
+        hnu_query::Error::Network(_) => "统一认证网络连接失败，请确认校园网或 VPN 后重试".to_string(),
         other => other.to_string(),
     }
 }
