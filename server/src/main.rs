@@ -225,9 +225,14 @@ async fn student_data(State(state): State<AppState>, session: Option<Extension<S
     let xn = term.xn.unwrap_or_else(current_academic_year);
     let xq = term.xq.unwrap_or_else(current_semester);
     let hdjw = HdjwToken::acquire_by_cas_login(&cas).await.map_err(|error| api_error(StatusCode::BAD_GATEWAY, &error.to_string()))?;
-    let table = hdjw::get_class_table(&hdjw, xn, xq)
-        .await
-        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, &error.to_string()))?;
+    let mut notices: Vec<String> = Vec::new();
+    let table = match hdjw::get_class_table(&hdjw, xn, xq).await {
+        Ok(table) => serde_json::to_value(table).unwrap_or_else(|_| serde_json::json!([])),
+        Err(_) => {
+            notices.push("当前课表暂不可用".to_string());
+            serde_json::json!([])
+        }
+    };
     let (personal, notice) = match XgxtToken::acquire_by_cas_login(&cas).await {
         Ok(xgxt) => match xgxt::get_person_info(&xgxt).await {
             Ok(personal) => (serde_json::to_value(personal).unwrap_or_default(), None),
@@ -235,21 +240,24 @@ async fn student_data(State(state): State<AppState>, session: Option<Extension<S
         },
         Err(_) => (fallback_personal_info(&student_id), Some("学工系统暂不可用，已保留教务数据".to_string())),
     };
+    if let Some(notice) = notice { notices.push(notice); }
     let first_year = personal.get("enter_year").and_then(serde_json::Value::as_u64).unwrap_or(xn as u64) as u16;
     let mut grades = Vec::new();
     for year in first_year..=xn {
         for semester in 1_u8..=2_u8 {
             if year == xn && semester > xq { continue; }
-            let mut semester_grades = hdjw::get_grade(&hdjw, year, semester)
-                .await
-                .map_err(|error| api_error(StatusCode::BAD_GATEWAY, &error.to_string()))?;
-            grades.append(&mut semester_grades);
+            match hdjw::get_grade(&hdjw, year, semester).await {
+                Ok(mut semester_grades) => grades.append(&mut semester_grades),
+                Err(_) => notices.push("部分历史成绩暂不可用".to_string()),
+            }
         }
     }
     let major = personal.get("major").and_then(serde_json::Value::as_str).unwrap_or_default();
     let class_name = personal.get("class").and_then(serde_json::Value::as_str).unwrap_or_default();
-    let plan = find_plan(major, class_name);
-    Ok(Json(StudentData { student_id, personal_info: personal, grades: serde_json::to_value(grades).unwrap_or_default(), class_table: serde_json::to_value(table).unwrap_or_default(), plan, notice }))
+    let grades = serde_json::to_value(grades).unwrap_or_else(|_| serde_json::json!([]));
+    let plan = add_earned_credits(find_plan(major, class_name), &grades);
+    let notice = if notices.is_empty() { None } else { Some(notices.into_iter().collect::<std::collections::BTreeSet<_>>().into_iter().collect::<Vec<_>>().join("；")) };
+    Ok(Json(StudentData { student_id, personal_info: personal, grades, class_table: table, plan, notice }))
 }
 
 fn fallback_personal_info(student_id: &str) -> serde_json::Value {
@@ -276,6 +284,25 @@ fn find_plan(major_code: &str, class_name: &str) -> Option<serde_json::Value> {
         "categories": plan.categories,
         "source": plan.source
     }))
+}
+
+fn add_earned_credits(mut plan: Option<serde_json::Value>, grades: &serde_json::Value) -> Option<serde_json::Value> {
+    let categories = plan.as_mut()?.get_mut("categories")?.as_array_mut()?;
+    let grade_rows = grades.as_array().cloned().unwrap_or_default();
+    for category in categories {
+        let name = category.get("name").and_then(serde_json::Value::as_str).unwrap_or_default();
+        let mut credits_by_course = HashMap::<String, f32>::new();
+        for grade in &grade_rows {
+            let course_type = format!("{} {}", grade.get("course_type1").and_then(serde_json::Value::as_str).unwrap_or_default(), grade.get("course_type2").and_then(serde_json::Value::as_str).unwrap_or_default());
+            if !course_type.contains(name) { continue; }
+            let course_id = grade.get("course_id").and_then(serde_json::Value::as_str).unwrap_or_default().to_string();
+            let credit = grade.get("credit").and_then(serde_json::Value::as_f64).unwrap_or_default() as f32;
+            credits_by_course.entry(course_id).and_modify(|value| *value = value.max(credit)).or_insert(credit);
+        }
+        let earned: f32 = credits_by_course.values().sum();
+        category["earned"] = serde_json::json!((earned * 100.0).round() / 100.0);
+    }
+    plan
 }
 
 fn session_id(request: &Request) -> Result<&str, (StatusCode, Json<ApiError>)> {
@@ -319,7 +346,7 @@ fn current_semester() -> u8 {
 
 #[cfg(test)]
 mod tests {
-    use super::{fallback_personal_info, find_plan};
+    use super::{add_earned_credits, fallback_personal_info, find_plan};
 
     #[test]
     fn matches_2024_computer_science_plan_code() {
@@ -340,5 +367,18 @@ mod tests {
         assert_eq!(personal["enter_year"], 2024);
         assert_eq!(personal["major"], "0803");
         assert_eq!(personal["class"], "2024080304");
+    }
+
+    #[test]
+    fn calculates_category_credits_without_double_counting_retakes() {
+        let plan = find_plan("0803", "2024080304");
+        let grades = serde_json::json!([
+            {"course_id":"A", "course_type2":"通识必修", "credit":3.0},
+            {"course_id":"A", "course_type2":"通识必修", "credit":4.0},
+            {"course_id":"B", "course_type2":"专业核心", "credit":2.0}
+        ]);
+        let enriched = add_earned_credits(plan, &grades).expect("plan should exist");
+        assert_eq!(enriched["categories"][0]["earned"], 4.0);
+        assert_eq!(enriched["categories"][3]["earned"], 2.0);
     }
 }
