@@ -644,6 +644,21 @@ test('手机首屏可查课、看完整时间、选退课，旧内核不依赖�
   await context.close();
 });
 
+test('窄桌面到宽屏头部操作不溢出，字号随断点有序收窄',async ({page})=>{
+  await page.goto('/hnu-course-simulator/');
+  for (const width of [1024,1080,1180,1240,1330,1440,1540,1600]) {
+    await page.setViewportSize({width,height:800});
+    const layout=await page.evaluate(()=>({
+      overflow:document.documentElement.scrollWidth-innerWidth,
+      heading:parseFloat(getComputedStyle(document.querySelector('header h1')).fontSize),
+      more:getComputedStyle(document.querySelector('#more')).display,
+    }));
+    expect(layout.overflow).toBeLessThanOrEqual(0);
+    expect(layout.heading).toBe(width<=1330?15:18);
+    if (width<=1180) expect(layout.more).not.toBe('none');
+  }
+});
+
 test('手机首屏可选班或直接进入，切换模式后保留当前选择',async ({page})=>{
   await page.goto('/hnu-course-simulator/');
   for (const width of [320,390]) {
