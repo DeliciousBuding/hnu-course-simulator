@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "preview": "node scripts/preview-site.mjs",
-    "test": "node --test tests/build.test.mjs tests/stats.test.mjs",
+    "test": "node --test tests/build.test.mjs tests/stats.test.mjs tests/style.test.mjs",
     "build": "node scripts/build-standalone.mjs",
     "build:standalone": "node scripts/build-standalone.mjs",
     "check:public": "node scripts/check-public-hygiene.mjs",
