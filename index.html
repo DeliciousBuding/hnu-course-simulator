@@ -531,7 +531,7 @@ const usage=(()=>{
     if (!enabled() || !n) return;
     if (key==='attempts' && batch.attempts>=100) flush();
     batch[key]=Math.min((batch[key]||0)+n,key==='seconds'?86400:key==='views'?1:100);
-    if (!timer) timer=setTimeout(flush,5000);
+    if (!timer) timer=setTimeout(flush,20000);
   }
   function flush() {
     clearTimeout(timer);timer=0;
@@ -550,7 +550,6 @@ const usage=(()=>{
   function start(mode) {
     active=true;resume();
     count(['normal','rush','super'].includes(mode)?mode:'drills');
-    flush();
   }
   function end() { pause();active=false;flush(); }
   async function visit() {
@@ -783,7 +782,8 @@ function setupRounds() {
   $('round-info').textContent=mathRound()?'仅练习高数改选。先退后选，名额可能被抢走。':
     spring?'批次时间仅供参考，随时可练习。特殊情况补退选由学院办理。':'';
   if (currentPlan && !mathRound()) $('round-info').textContent=
-    (currentPlan.verified?'按同专业同年级的开课名单展示，培养方案仅补充专选。':'按同专业、同年级开课名单推断，未核对完整培养方案。')+'实际资格以教务系统为准。';
+    (currentPlan.reviewed?'按同专业同年级开课名单展示。点课程名可查已匹配的培养方案。':
+      '按同专业、同年级开课名单推断，未核对完整培养方案。')+'实际资格以教务系统为准。';
   practiceConflicts.clear();
   if (state.scenario==='conflict') for (const label of labels) {
     const c=coursesInTab(label).find(x=>x.slots.length && baseSeats(x)>0 && !state.enrolled.includes(x.id));
@@ -831,7 +831,8 @@ function planFor(name) {
       if (cohort===key) { audience.add(c); scheduled.add(c.code); }
     }
   }
-  const plan={grade:gradeOf(name),audience,scheduled,majorCodes,official:new Set(listed),verified:!!listed};
+  const plan={grade:gradeOf(name),audience,scheduled,majorCodes,official:new Set(listed),
+    reviewed:curriculum.reviewed?.[key]};
   programs.set(key,plan);
   return plan;
 }
@@ -909,6 +910,13 @@ function seedRemaining(c) {
 function courseInfo(c) {
   const m=details(c);
   const lines=[[c.code,c.category,component(c),m.attribute?'属性：'+m.attribute:'',m.exam].filter(Boolean).join(' · ')];
+  const ref=currentPlan?.audience.has(c) && currentPlan.reviewed?.[c.code];
+  if (ref) {
+    const [version,category,semester,kind]=ref;
+    lines.push([version+' 版培养方案',category,semester?'建议第 '+semester+' 学期':''].filter(Boolean).join(' · '));
+    if (kind==='series') lines.push('原方案将多个学期合并列示，仅计当前课堂的学分。');
+    if (kind==='alias') lines.push('原方案与本学期课名略有差异，已核对课号和学分。');
+  }
   if (m.sport) lines.push(m.sport);
   for (const v of ['2024','2020']) if (m[v]) lines.push(v+' 版 · '+m[v]);
   if (currentPlan && courseTab(c)===labels[0] && !currentPlan.audience.has(c) && c.category==='专业选修')

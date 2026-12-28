@@ -22,11 +22,13 @@ test('线上匿名统计只发送计数，关闭后刷新也不再上报',async 
   await page.locator('#class-name').fill('示例专业2402');
   await page.locator('#class-apply').click();
   await page.locator('#enter').click();
+  await expect(page.locator('#workspace')).toBeVisible();
+  await expect.poll(()=>writes.length).toBe(1);
+  await page.locator('[data-action=back]').click();
   await expect.poll(()=>writes.length).toBe(2);
   const screen=await page.evaluate(()=>innerWidth<=600?'smallScreen':innerWidth<=1024?'mediumScreen':'largeScreen');
   expect(writes).toContainEqual({views:1,firstVisits:1,browserDays:1,[screen]:1});
-  expect(writes).toContainEqual({normal:1,presets:1});
-  await page.locator('[data-action=back]').click();
+  expect(writes).toContainEqual(expect.objectContaining({normal:1,presets:1}));
   await expect(page.locator('#usage-line')).toHaveText('今日访问约 3 人 · 累计访问约 8 人');
   await page.reload();
   await expect(page.locator('#usage-line')).toBeVisible();
@@ -71,4 +73,28 @@ test('跨北京时间午夜只增加当日访客，同浏览器两个标签页�
   await expect(page.locator('#usage-line')).toBeVisible();
   expect(writes.at(-1)?.browserDays).toBe(1);
   expect(writes.at(-1)?.firstVisits).toBeUndefined();
+});
+
+test('频繁操作合并为一次上报，结束时补交剩余计数',async({page})=>{
+  const writes:Record<string,number>[]=[];
+  await page.clock.install();
+  await page.route(site,r=>r.fulfill({path:'index.html',contentType:'text/html'}));
+  await page.route(endpoint,r=>{
+    writes.push(r.request().postDataJSON());
+    return r.fulfill({json:{today:1,total:1},headers:{'access-control-allow-origin':new URL(site).origin}});
+  });
+  await page.goto(site);
+  await expect(page.locator('#usage-line')).toBeVisible();
+  await page.locator('#enter').click();
+  for (let i=0;i<3;i++) {
+    await page.locator('#refresh').click();
+    await page.clock.fastForward(5200);
+  }
+  expect(writes).toHaveLength(1);
+  await page.clock.fastForward(5000);
+  await expect.poll(()=>writes.length).toBe(2);
+  expect(writes[1]).toEqual({normal:1,refreshes:3});
+  await page.locator('[data-action=back]').click();
+  await expect.poll(()=>writes.length).toBe(3);
+  expect(writes[2].seconds).toBeGreaterThanOrEqual(20);
 });

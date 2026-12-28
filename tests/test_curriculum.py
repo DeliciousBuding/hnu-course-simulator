@@ -62,3 +62,18 @@ class Curriculum(unittest.TestCase):
             book.save(summary)
             with self.assertRaises(ValueError):
                 module["attach_tables"](data, raw, summary)
+
+    def test_review_requires_current_cohort_and_keeps_credits(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "index.json"
+            item = {"version": 2020, "category": "通识必修", "semester": None, "series": True, "credits": 2}
+            data = {"term": "abc", "courses": [{"code": "X", "openClass": "甲2301-2303班", "credit": 0.25}], "curriculum": {}}
+            for term, group in [("xyz", "甲23"), ("abc", "甲24"), ("abc", "甲23")]:
+                path.write_text(json.dumps({"term": term, "groups": {group: {"X": item}}}), encoding="utf8")
+                if term != "abc" or group != "甲23":
+                    with self.assertRaises(ValueError):
+                        module["attach_review"](data, path)
+                    continue
+                module["attach_review"](data, path)
+                self.assertEqual(data["courses"][0]["credit"], 0.25)
+                self.assertEqual(data["curriculum"]["reviewed"][group]["X"], [2020, "通识必修", None, "series"])

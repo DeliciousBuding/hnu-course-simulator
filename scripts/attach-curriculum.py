@@ -120,6 +120,34 @@ def attach_tables(data, source, summary):
     data["teaching"] = details
 
 
+def attach_review(data, path):
+    """只附加已核对的展示信息，不改学期课表、资格或学分。"""
+    review = json.loads(path.read_text(encoding="utf-8"))
+    if review["term"] != data["term"]:
+        raise ValueError("复核索引学期不符")
+    scheduled = defaultdict(set)
+    for course in data["courses"]:
+        for group in re.split(r"[,，、;；]", course["openClass"]):
+            match = re.fullmatch(r"(.+?\d\d)\d\d(?:[-~至—]\d{4})?班?", group.strip())
+            if match:
+                scheduled[match[1]].add(course["code"])
+    result = {}
+    for group, entries in review["groups"].items():
+        result[group] = {}
+        for code, item in entries.items():
+            semester = item.get("semester")
+            version = item["version"]
+            category = item["category"]
+            if (code not in scheduled[group] or type(version) is not int or not 2000 <= version <= 2099
+                    or (semester is not None and (type(semester) is not int or not 1 <= semester <= 12))
+                    or category not in {"通识必修", "专业基础", "学门核心", "学类核心", "专业核心",
+                                        "专业选修", "个性培养", "实践环节", "其他实践"}):
+                raise ValueError("复核记录与本学期开课范围不符")
+            kind = "series" if item.get("series") else "alias" if item.get("alias") else ""
+            result[group][code] = [version, category, semester, kind]
+    data["curriculum"]["reviewed"] = result
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("catalog", type=Path)
@@ -127,14 +155,17 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--source", type=Path, help="原始课程清单 xls")
     parser.add_argument("--summary", type=Path, help="分类汇总表 xlsx")
+    parser.add_argument("--reviewed", type=Path, help="可选，已复核并匹配到学期的方案索引")
     args = parser.parse_args()
     if bool(args.source) != bool(args.summary):
         parser.error("--source 和 --summary 需要同时提供")
-    if args.output.resolve() in {f.resolve() for f in (args.catalog, args.source, args.summary) if f}:
+    if args.output.resolve() in {f.resolve() for f in (args.catalog, args.source, args.summary, args.reviewed) if f}:
         parser.error("请保留原始课表，另选输出文件")
     data = json.loads(args.catalog.read_text(encoding="utf-8"))
     attach(data, args.folder)
     if args.source:
         attach_tables(data, args.source, args.summary)
+    if args.reviewed:
+        attach_review(data, args.reviewed)
     args.output.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print("方案数", len(data["curriculum"]["plans"]), "专项课号", len(data["curriculum"]["special"]))
