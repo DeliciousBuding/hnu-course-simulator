@@ -32,3 +32,15 @@ CREATE TABLE IF NOT EXISTS daily (
   exports INTEGER NOT NULL DEFAULT 0,
   expired INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS client_errors (
+  day TEXT NOT NULL,
+  build TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  error_type TEXT NOT NULL,
+  phase TEXT NOT NULL,
+  screen TEXT NOT NULL,
+  line INTEGER NOT NULL,
+  hits INTEGER NOT NULL,
+  PRIMARY KEY(day,build,kind,error_type,phase,screen,line)
+) WITHOUT ROWID;

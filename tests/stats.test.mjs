@@ -14,6 +14,7 @@ function api(t) {
     const q=db.prepare(sql);
     return {run:()=>q.run(...values),all:()=>({results:q.all(...values)})};
   }}}},LIMIT:{limit:async()=>({success:true})}};
+  env.DB.batch=queries=>queries.map(q=>q.run());
   const call=(data,site=origin)=>{
     const body=JSON.stringify(data);
     return worker.fetch(new Request('https://stats.example/stats',data===undefined?{}:{
@@ -51,4 +52,17 @@ test('reject extra fields, bad counts, cross-origin and throttled writes',async 
   assert.deepEqual(await (await call()).json(),{today:0,total:0});
   env.LIMIT.limit=async()=>({success:false});
   assert.equal((await call({views:1})).status,429);
+});
+
+test('client errors aggregate by source site without exposing details on GET',async t=>{
+  const {call,db}=api(t);
+  const key='a0b132df/promise/TypeError/classes/s/122';
+  for (const n of [2,1]) assert.equal((await call({errors:n,issues:{[key]:n}})).status,204);
+  for (const issues of [{[key]:3},{[key+'/payload']:1},{raw:'reason'},[],{[key]:-1}])
+    assert.equal((await call({errors:2,issues})).status,400);
+  assert.equal((await call({errors:2})).status,204);
+  const rows=db.prepare('SELECT hits, line FROM client_errors').all();
+  assert.deepEqual(rows.map(r=>[r.hits,r.line]),[[3,122]]);
+  assert.equal(db.prepare('SELECT SUM(errors) AS n FROM daily').get().n,5);
+  assert.deepEqual(await (await call()).json(),{today:0,total:0});
 });

@@ -56,3 +56,16 @@ ORDER BY day DESC;
 ```
 
 `firstVisits` 是首次访问浏览器，`browserDays` 是当日访问浏览器。旧版未采集的指标没有回填。小、中、大屏按页面加载时的 CSS 宽度分档，分界为 600 和 1024 像素。提交超时和成功可以同时计数。
+
+
+## 排查前端异常
+
+先在 D1 执行最新的 `worker/schema.sql`，再部署 Worker，最后发布 Pages。旧页面仍可只上报 errors 总数。新页面的异常在原有批次内发送，D1 将当日同一位置的次数合并；无异常的批次不写明细表。
+
+```sql
+SELECT day, build, kind, error_type, phase, screen, line, hits
+FROM client_errors
+ORDER BY day DESC, hits DESC LIMIT 30;
+```
+
+版本号是内联程序正文的 8 位十六进制校验值，与浏览器或用户无关。用对应版本的模拟器控制台执行 `hash32(document.scripts[1].textContent).toString(16).padStart(8,'0')` 核对。行号指向当次发布的 HTML，0 表示没有可核对的本页位置。screen 的 s、m、l 对应三档窗口宽度；kind 为 js 或 promise。明细条数有上限，不要求总和等于历史 errors 总数。

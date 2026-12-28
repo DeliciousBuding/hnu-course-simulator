@@ -30,7 +30,7 @@ label,.row,.split,.section-title,nav,header,.actions{display:flex;gap:8px;align-
 header{position:relative;flex-wrap:nowrap;background:var(--blue);color:white;padding:10px 18px;min-height:56px}
 header h1 svg{flex:none}
 #heading{overflow:hidden;text-overflow:ellipsis}
-body:has(#workspace[hidden]) .practice-only,header:has(#countdown:not([hidden])) #timer-start,#more{display:none}
+body:not(.practicing) .practice-only,#more{display:none}
 #stats{font-size:13px;white-space:nowrap;margin-inline:2px 6px}
 #refresh{color:#2359af;background:white}
 header #refresh:hover{background:#edf4ff}
@@ -78,7 +78,7 @@ h3{font-size:15px}
 #countdown{background:#fff1da;color:var(--orange)}
 #catalog-card,#overview section{display:flex;flex-direction:column;min-height:0}
 nav{flex-wrap:nowrap;overflow-x:auto;gap:0;margin-right:auto}
-nav button{height:44px;position:relative;padding:0 14px;border:0;border-right:1px solid #edf0f5;border-radius:0;color:#5c697e}
+nav button{flex:none;height:44px;position:relative;padding:0 14px;border:0;border-right:1px solid #edf0f5;border-radius:0;color:#5c697e}
 nav button[aria-selected=true]{color:var(--blue);font-weight:700}
 nav button[aria-selected=true]::after{content:"";position:absolute;inset:auto 12px 0;height:2px;background:currentColor}
 .tabbar{border-bottom:1px solid var(--line);gap:0}
@@ -92,7 +92,7 @@ input[type=checkbox]{margin:0;width:15px;height:15px;accent-color:var(--blue)}
 #table-stage{position:relative;display:flex;flex:1;min-height:0}
 #loading{position:absolute;inset:0;z-index:12;background:#ffffffa8;display:grid;place-items:center}
 #loading span{width:min(250px,90%);padding:10px;text-align:center;color:#555;background:white;border:1px solid #ddd}
-#table-stage:not(:has([aria-busy=true])) #loading{display:none}
+#tableDivWarp:not([aria-busy=true]) + #loading{display:none}
 #workspace.syncing #overview .scroll{opacity:.45}
 header :focus-visible{outline-color:white}
 input::placeholder,textarea::placeholder{color:#617088;opacity:1}
@@ -211,7 +211,7 @@ dialog button.close{border:0;color:var(--dim);padding:2px 6px;font-size:20px}
   header,header .actions{gap:5px}
 }
 @media(max-width:1400px){
-  body:has(#workspace:not([hidden])) #meta-info{display:none}
+  body.practicing #meta-info{display:none}
 }
 @media(max-width:1330px){
   header h1{font-size:15px;gap:6px}
@@ -227,14 +227,14 @@ dialog button.close{border:0;color:var(--dim);padding:2px 6px;font-size:20px}
   #extras #meta-info{margin:0}
 }
 @media(max-width:860px){
-  body:has(#workspace:not([hidden])) #heading{display:none}
-  body:has(#workspace:not([hidden])) header h1::after{content:'模拟选课'}
+  body.practicing #heading{display:none}
+  body.practicing header h1::after{content:'模拟选课'}
   header{gap:5px;padding:8px}
 }
 @media(max-width:595px){
-  body:has(#workspace:not([hidden])) header h1::after, #mode-name{display:none}
+  body.practicing header h1::after, #mode-name{display:none}
   #stats{padding:0;margin:0}
-  body:has(#workspace:not([hidden])) header h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  body.practicing header h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   header #timer-start, header #countdown{margin-right:auto}
 }
 @media(max-width:370px){
@@ -268,17 +268,38 @@ dialog button.close{border:0;color:var(--dim);padding:2px 6px;font-size:20px}
 }
 @media(max-width:850px){
   #entry{margin:16px auto;padding:0 10px}
-  #entry .modes{grid-template-columns:1fr;gap:7px}
+  #entry .modes{grid-template-columns:1fr;gap:6px}
+  #entry .modes button[aria-pressed=false]>span{display:none}
+  #entry .modes button[aria-pressed=false] strong{margin:0}
+  #entry .modes button{min-height:44px}
+  #entry .intro{margin-bottom:8px}
+  #entry .section-title{gap:8px}
+  #entry .section-title .actions{width:100%;display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr)}
+  #choose-class{overflow:hidden;text-overflow:ellipsis;max-width:42vw}
+  #round{width:100%}
+  #entry .scroll{margin-block:5px 9px}
+  #entry .bottom{gap:5px}
+  #entry .intro p{display:none}
+  #tabs{width:100%;scrollbar-width:none}
+  #tabs button{padding-inline:12px;font-size:14px}
+  #extras button,#extras a.control{min-height:40px}
+  #grid th:first-child,#grid td:first-child{position:sticky;left:0;background:#f5f7fa}
+  #grid th:first-child{z-index:3}
+  #overview .section-title{min-height:38px;padding:6px 10px}
+  #overview .section-title h2{font-size:15px}
+  #overview .section-title span{font-size:12px}
+  #message{top:auto;bottom:max(12px,env(safe-area-inset-bottom));width:max-content;padding:9px 13px}
+  #tableDivWarp{margin-inline:6px}
   #entry .modes button{padding:10px 12px}
   #entry .modes strong{margin-bottom:2px}
-  #workspace{padding:6px;gap:7px;height:auto;min-height:0;grid-template-rows:minmax(475px,66dvh) auto}
+  #workspace{padding:6px;gap:7px;height:auto;min-height:0;grid-template-rows:minmax(540px,74vh) auto;grid-template-rows:minmax(540px,74dvh) auto}
   #workspace.expanded{grid-template-rows:minmax(500px,calc(100dvh - 56px))}
   #overview{grid-template-columns:1fr}
   #overview section{height:320px}
   #filters .row{gap:6px}
   #filters input[type=text]{width:125px}
   #filters{padding-inline:9px}
-  #tableDivWarp{margin-inline:8px}
+
   #entry .scroll{margin-inline:10px}
   #entry table,#entry tbody,#entry tr,#entry td{display:block;border:none;text-align:left;padding:4px 0;white-space:normal}
   #entry thead{display:none}
@@ -289,19 +310,75 @@ dialog button.close{border:0;color:var(--dim);padding:2px 6px;font-size:20px}
 }
 @media(max-width:560px){
   #classes .content{padding:12px}
+  #seats .content{overflow-wrap:anywhere}
+  #entry #round{font-size:16px}
   #classes footer{padding:10px;gap:6px}
   #classes footer button{padding:7px 9px;min-height:40px}
   .class-fields{gap:8px;grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
   .class-fields input,.class-fields select{padding-inline:6px;font-size:16px;height:42px}
   #round,#choose-class,#enter{min-height:40px}
-  #workspace{grid-template-rows:minmax(630px,82dvh) auto}
-  #workspace.expanded{grid-template-rows:minmax(640px,calc(100dvh - 56px))}
+  #workspace{grid-template-rows:minmax(665px,90vh) auto;grid-template-rows:minmax(665px,90dvh) auto}
+  #workspace.expanded{grid-template-rows:minmax(665px,calc(100vh - 56px));grid-template-rows:minmax(665px,calc(100dvh - 56px))}
   .pager{padding:7px}
   .pager .actions{gap:4px}
   #filters .row{gap:6px 9px}
   header .actions{gap:5px}
   header h1{font-size:15px;gap:7px}
   .tabbar .actions{width:100%;justify-content:flex-end}
+}
+.compact-info{display:none}
+@media(max-width:850px){
+  #dataView,#overview .pin{min-width:0;width:100%;table-layout:fixed}
+  #dataView tr>:not(:nth-child(3)):not(:nth-child(12)):not(:nth-child(13)):not(.empty),
+  #overview .pin tr>:not(:nth-child(2)):not(:nth-child(3)):not(:nth-child(7)):not(.empty){display:none}
+  #dataView tr>:nth-child(3),#overview .pin tr>:nth-child(2){width:auto;max-width:none}
+  #dataView tr>:nth-child(12),#overview .pin tr>:nth-child(3){width:68px;text-align:center}
+  #dataView tr>:last-child:not(.empty),#overview .pin tr>:last-child:not(.empty){width:68px}
+  #dataView tr>:nth-child(12),.pin tr>:last-child:not(.empty){position:static;box-shadow:none}
+  #dataView .seat-count{min-width:44px;padding:4px}
+  #dataView td:nth-child(12){text-overflow:clip}
+  #dataView thead tr>th:nth-child(12),.pin thead tr>th:last-child{position:sticky;right:auto}
+  .pin :is(th,td){padding:5px 4px;font-size:13px}
+  #dataView tr>:nth-child(3),#overview .pin tr>:nth-child(2){padding-left:9px;white-space:normal;overflow-wrap:anywhere}
+  #dataView .course-name{width:100%;font-size:14px;font-weight:600;white-space:normal;line-height:20px;overflow-wrap:anywhere}
+  .compact-info{display:block;font-size:12px;font-weight:400;color:var(--dim);line-height:18px;text-align:left}
+  .compact-info.conflict{color:#b42b30}
+  .pin td:last-child button,#dataView .seat-count{min-height:40px;min-width:54px;padding:4px 7px;font-size:14px}
+  .pin .empty{padding:18px 10px}
+}
+@media(max-width:560px){
+  #entry .modes{margin:10px 0}
+  #entry .intro{gap:4px}
+  #entry .section-title{padding:9px 10px}
+  #filters{gap:6px;padding:7px}
+  #filters>.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+  #filters>.row>label{display:block;font-size:0}
+  #filters #gg-type{grid-column:1/-1;font-size:13px}
+  #filters #module{width:auto;max-width:75%;margin-left:8px}
+  #filters>.row>label.day-field{display:flex;flex-wrap:nowrap;font-size:13px}
+  #filters input[type=text],#filters select,dialog input:not([type=checkbox]),dialog textarea,dialog select{font-size:16px;min-height:38px}
+  #filters input[type=text]{width:100%;padding:5px 8px}
+  #filters>.row>label.day-field select{flex:1}
+  #filters>.row>.row{grid-column:2;gap:3px;flex-wrap:nowrap}
+  #filters>.row>.row label{flex:1;min-width:0;font-size:0;display:block}
+  #filters>.row>.row select{width:100%;padding-inline:2px;font-size:16px}
+  #filters>.row>.actions{grid-column:1/-1;gap:6px}
+  #filters>.row>.actions button{flex:1;min-height:36px;font-size:14px}
+  #filters .split{gap:3px;display:grid;grid-template-columns:1fr auto}
+  #filters .split .row{display:contents}
+  #filters .split label{min-height:32px;gap:5px}
+  #filters .split label:first-child,#filters .split label:nth-child(2){grid-row:1}
+  #filters .split label:nth-child(2){justify-self:end}
+  #filters .split label:nth-child(3){font-size:12px}
+  #capacity-note{grid-column:1/-1;grid-row:3;font-size:11px;padding:2px 4px}
+  #filters .split button{grid-row:2;grid-column:2;justify-self:end}
+  .pager{gap:4px}
+  .pager .actions{justify-content:space-between;width:100%}
+  .pager button,.pager select,.pager input,.tabbar .actions button{min-height:36px}
+  .pager #pageNumber{width:46px}
+  .tabbar .actions{padding:3px 8px;gap:6px}
+  #dataView tr>:nth-child(12){width:62px}
+  #dataView th:nth-child(12){font-size:12px}
 }
 </style>
 </head>
@@ -386,9 +463,9 @@ SOFTWARE.
     <form id="filters">
       <div class="row">
         <label id="gg-type" hidden>通选课类别<select name="module" id="module"><option value="">全部</option></select></label>
-        <label>课程(编号/名称)<input name="kcxx" type="text" autocomplete="off"></label>
-        <label>上课教师<input name="skls" type="text" autocomplete="off"></label>
-        <label>星期<select name="skxq"><option value="">请选择</option></select></label>
+        <label>课程(编号/名称)<input name="kcxx" type="text" autocomplete="off" placeholder="课程名或编号" enterkeyhint="search"></label>
+        <label>上课教师<input name="skls" type="text" autocomplete="off" placeholder="上课教师" enterkeyhint="search"></label>
+        <label class="day-field">星期<select name="skxq"><option value="">请选择</option></select></label>
         <div class="row"><label>节次<select name="skjc"><option value="">请选择</option></select></label><label>至<select name="endJc"><option value="">请选择</option></select></label></div>
         <div class="actions"><button class="primary" type="submit">查询</button><button type="reset">重置</button></div>
       </div>
@@ -599,8 +676,34 @@ const usage=(()=>{
   });
   window.addEventListener('pagehide',()=>{pause();flush();});
   window.addEventListener('pageshow',resume);
-  window.addEventListener('error',()=>count('errors'));
-  window.addEventListener('unhandledrejection',()=>count('errors'));
+  // Only fixed labels and the line of our own inline script leave the browser.
+  const build=hash32(document.currentScript.textContent).toString(16).padStart(8,'0');
+  function diagnose(event) {
+    if (!enabled() || batch.errors>=100) return;
+    count('errors');
+    try {
+      const promise=event.type==='unhandledrejection';
+      const err=promise?event.reason:event.error;
+      const type=['TypeError','ReferenceError','RangeError','SyntaxError','SecurityError','InvalidStateError','NotSupportedError','AbortError'].includes(err?.name)?err.name:'Other';
+      const file=location.href.split('#')[0];
+      let line=event.filename===file?event.lineno:0;
+      if (!line && typeof err?.stack==='string') {
+        const frame=err.stack.split('\n',12).find(s=>s.includes(file+':'));
+        line=Number(frame?.split(file+':')[1]?.match(/^(\d+):/)?.[1])||0;
+      }
+      if (!Number.isInteger(line) || line<0 || line>9999) line=0;
+      const dialog=document.querySelector('dialog[open]')?.id;
+      const phase=['classes','import','settings','seats','confirm'].includes(dialog)?dialog:
+        document.readyState==='loading'?'init':!$('entry').hidden?'entry':
+        $('tableDivWarp').getAttribute('aria-busy')==='true'?'loading':'courses';
+      const size=innerWidth<=600?'s':innerWidth<=1024?'m':'l';
+      const key=[build,promise?'promise':'js',type,phase,size,line].join('/');
+      const issues=batch.issues||(batch.issues={});
+      if (issues[key] || Object.keys(issues).length<4) issues[key]=Math.min(100,(issues[key]||0)+1);
+    } catch {} // A broken error object must not break the page.
+  }
+  window.addEventListener('error',diagnose);
+  window.addEventListener('unhandledrejection',diagnose);
   $('download').addEventListener('click',()=>{count('downloads');flush();});
   apply();
   return {count,start,end};
@@ -917,6 +1020,7 @@ function courseInfo(c) {
     if (kind==='series') lines.push('原方案将多个学期合并列示，仅计当前课堂的学分。');
     if (kind==='alias') lines.push('原方案与本学期课名略有差异，已核对课号和学分。');
   }
+  lines.push('通知单号：'+c.id,[c.teacher,c.credit+' 学分',c.campus].filter(Boolean).join(' · '),fmtSksj(c.slots)||'时间待定',c.place||'地点待定');
   if (m.sport) lines.push(m.sport);
   for (const v of ['2024','2020']) if (m[v]) lines.push(v+' 版 · '+m[v]);
   if (currentPlan && courseTab(c)===labels[0] && !currentPlan.audience.has(c) && c.category==='专业选修')
@@ -1093,6 +1197,14 @@ function stats() {
   document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed',b.dataset.mode===state.scenario));
 }
 
+function compactInfo(parent,c,time,conflict='') {
+  const teacher=(c.teacher||'教师待定').split(/[,，、]/)[0]+(/[,，、]/.test(c.teacher||'')?'等':'');
+  const extra=[teacher,component(c),details(c).sport,c.credit+' 学分'].filter(Boolean);
+  parent.append(element('span',extra.join(' · '),'compact-info'));
+  const periods=[...new Set(time.split('\n').map(t=>t.replace(/^.*周 星期/,'周')))];
+  parent.append(element('span',periods.join(' / ')||'时间待定','compact-info'));
+  if (conflict) parent.append(element('span','与“'+conflict+'”冲突','compact-info conflict'));
+}
 function drawCandidates() {
   const waiting=query===null;
   $('query-hint').hidden=!waiting;
@@ -1118,8 +1230,10 @@ function drawCandidates() {
     cell(row).append(name); cell(row,c.openClass,'clamp');
     const extra=currentPlan && tab===labels[0] && c.category==='专业选修' && !currentPlan.audience.has(c);
     cell(row,[component(c),info.sport,extra?'跨班待核':null,info.exam,c.note].filter(Boolean).join(' · '),'clamp'); cell(row,c.credit); cell(row,c.teacher,'clamp');
-    cell(row,fmtSksj(c.slots).replaceAll('\n','；\n')||'待定','multiline'); cell(row,c.place||'待定','clamp'); cell(row,c.campus||'待定','clamp');
+    const time=fmtSksj(c.slots);
+    cell(row,time.replace(/\n/g,'；\n')||'待定','multiline'); cell(row,c.place||'待定','clamp'); cell(row,c.campus||'待定','clamp');
     const conflict = conflictName(c);
+    compactInfo(name,c,time,conflict);
     cell(row,conflict ? '与“'+conflict+'”冲突' : '', 'conflict');
     const seats=remainOf(c);
     const count=element('button',seats,seats?'seat-count':'seat-count full');
@@ -1161,7 +1275,10 @@ function drawResults(late=false) {
   for (const c of selected) {
     const row = element('tr');
     const note=componentNote(c,selected);
-    cell(row,c.code); cell(row,[c.name,component(c),note].filter(Boolean).join(' · '),note?'conflict':'clamp'); cell(row,c.credit); cell(row,c.teacher,'clamp');
+    cell(row,c.code);
+    const courseCell=cell(row,[c.name,component(c),note].filter(Boolean).join(' · '),note?'conflict':'clamp');
+    courseCell.append(element('span',[c.teacher,fmtSksj(c.slots)||'时间待定',c.campus].filter(Boolean).join(' · '),'compact-info'));
+    cell(row,c.credit); cell(row,c.teacher,'clamp');
     cell(row,fmtSksj(c.slots)||'待定','multiline'); cell(row,c.campus||'待定');
     if (mathRound() && !isMath(c)) cell(row,'非本轮');
     else action(row,'退选','danger',() => drop(c));
@@ -1180,7 +1297,7 @@ function drawSchedule(selected) {
   const evening=selected.some(c=>c.slots.some(s=>s.period===12))?[9,10,11,12]:[9,10,11];
   for (const [i,band] of [[1,2],[3,4],[5,6],[7,8],evening].entries()) {
     const row = element('tr');
-    cell(row,'第'+'一二三四五'[i]+'大节\n'+band[0]+'–'+band.at(-1),'multiline');
+    cell(row,'第'+'一二三四五'[i]+'大节\n'+band[0]+'–'+band[band.length-1],'multiline');
     for (let day=1;day<=7;day++) {
       const box = cell(row);
       for (const c of selected) {
@@ -1332,7 +1449,7 @@ async function enroll(c) {
     notify('排队期间名额已被选完，本次未选入。可重新查询其他课堂。','error');
     return;
   }
-  const before = fault==='receipt' ? structuredClone(state) : null;
+  const before = fault==='receipt' ? JSON.parse(JSON.stringify(state)) : null;
   const error = fault==='reject' ? '系统繁忙，排队失败，请稍后重试。' : decline(c,true);
   if (fault==='reject') usage.count('rejected');
   if (!error) {
@@ -1368,7 +1485,7 @@ function drop(c) {
     state.enrolled=state.enrolled.filter(id=>id!==c.id);
     state.autoIds=state.autoIds?.filter(id=>id!==c.id);
     state.extras=state.extras.filter(item=>item.id!==c.id);
-    if (Object.hasOwn(state.remaining,c.id)) {
+    if (Object.prototype.hasOwnProperty.call(state.remaining,c.id)) {
       state.remaining[c.id]++;
       if (competitive() && Math.random()<.5) {
         state.remaining[c.id]--;
@@ -1555,6 +1672,7 @@ function countdown() {
 }
 function tick() {
   const left=state.countdownEndsAt-Date.now();
+  if ($('timer-start').hidden!==(left>0)) $('timer-start').hidden=left>0;
   if (left>0) {
     $('countdown').hidden=false;
     $('countdown').textContent=(left/1000).toFixed(1)+'s';
@@ -1797,6 +1915,7 @@ async function enter() {
     button.disabled=false;
   }
   usage.start(state.scenario);
+  document.body.classList.add('practicing');
   $('entry').hidden=true; $('workspace').hidden=false;
   $('heading').textContent=$('batch-title').textContent;
   $('workspace').classList.remove('expanded'); $('expand').textContent='展开';
@@ -1808,6 +1927,7 @@ function back() {
   usage.end();
   searchNumber++;
   owner='';
+  document.body.classList.remove('practicing');
   $('entry').hidden=false; $('workspace').hidden=true;
   $('heading').textContent='湖南大学模拟选课中心';
   if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
@@ -1863,6 +1983,14 @@ for (const name of labels) {
 }
 $('entry-limit').onchange=()=>setLimit($('entry-limit'));
 const filters=$('filters');
+const smallFilters=matchMedia('(max-width:560px)');
+function labelPeriods() {
+  for (const [key,label] of [['skjc','起节'],['endJc','止节']]) {
+    filters.elements[key].options[0].text=smallFilters.matches?label:'请选择';
+  }
+}
+labelPeriods();
+smallFilters.addEventListener?.('change',labelPeriods);
 DAY_CN.forEach((d,i)=>{ if (i) filters.elements.skxq.add(new Option(d,i)); });
 for (let i=1;i<=12;i++) {
   for (const select of ['skjc','endJc']) filters.elements[select].add(new Option(i,i));

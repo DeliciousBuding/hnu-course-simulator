@@ -98,3 +98,42 @@ test('频繁操作合并为一次上报，结束时补交剩余计数',async({pa
   await expect.poll(()=>writes.length).toBe(3);
   expect(writes[2].seconds).toBeGreaterThanOrEqual(20);
 });
+
+test('错误按类别与行号合并，过滤原文和其他站点位置，关闭后不再记录',async({page})=>{
+  const writes:Record<string,any>[]=[];
+  await page.setViewportSize({width:390,height:820});
+  await page.route(site,r=>r.fulfill({path:'index.html',contentType:'text/html'}));
+  await page.route(endpoint,r=>{
+    writes.push(r.request().postDataJSON());
+    return r.fulfill({json:{today:1,total:1},headers:{'access-control-allow-origin':new URL(site).origin}});
+  });
+  await page.goto(site);
+  await expect(page.locator('#usage-line')).toBeVisible();
+  await page.locator('#choose-class').click();
+  const trigger=()=>page.evaluate(()=>{
+    const error=new TypeError('private-value');
+    error.stack='TypeError: private-value\n at f ('+location.href+':127:9)';
+    for(let i=0;i<2;i++) window.dispatchEvent(new ErrorEvent('error',{filename:location.href,lineno:94,error,message:'private-value'}));
+    window.dispatchEvent(new PromiseRejectionEvent('unhandledrejection',{promise:Promise.resolve(),reason:error}));
+    window.dispatchEvent(new ErrorEvent('error',{filename:'https://external.invalid/test',lineno:75,message:'private-value'}));
+    window.dispatchEvent(new Event('pagehide'));
+  });
+  await trigger();
+  await expect.poll(()=>writes.length).toBe(2);
+  expect(writes[1].errors).toBe(4);
+  const build=Object.keys(writes[1].issues)[0].split('/')[0];
+  expect(build).toMatch(/^[a-f0-9]{8}$/);
+  expect(writes[1].issues).toEqual({
+    [build+'/js/TypeError/classes/s/94']:2,
+    [build+'/promise/TypeError/classes/s/127']:1,
+    [build+'/js/Other/classes/s/0']:1,
+  });
+  expect(JSON.stringify(writes)).not.toMatch(/private-value|external|https:/);
+  await page.keyboard.press('Escape');
+  await page.locator('#more').click();
+  await page.locator('[data-action=settings]').click();
+  await page.locator('#usage-opt').selectOption('off');
+  await trigger();
+  await page.reload();
+  expect(writes).toHaveLength(2);
+});

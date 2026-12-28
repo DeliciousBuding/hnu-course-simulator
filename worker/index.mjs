@@ -10,9 +10,20 @@ const headers = {
   'X-Content-Type-Options':'nosniff'
 };
 
+const issuePattern=/^[a-f0-9]{8}\/(js|promise)\/(TypeError|ReferenceError|RangeError|SyntaxError|SecurityError|InvalidStateError|NotSupportedError|AbortError|Other)\/(init|entry|courses|loading|classes|import|settings|seats|confirm)\/[sml]\/(0|[1-9]\d{0,3})$/;
+const reportIssue=`INSERT INTO client_errors(day,build,kind,error_type,phase,screen,line,hits)
+  VALUES (?,?,?,?,?,?,?,?) ON CONFLICT DO UPDATE SET hits=hits+excluded.hits`;
+
 function valid(data) {
   if (!data || typeof data!=='object' || Array.isArray(data)) return false;
-  const keys=Object.keys(data);
+  if ('issues' in data) {
+    if (!data.errors || !data.issues || typeof data.issues!=='object' || Array.isArray(data.issues)) return false;
+    const entries=Object.entries(data.issues);
+    if (!entries.length || entries.length>4 ||
+        entries.some(([key,n])=>!issuePattern.test(key) || !Number.isSafeInteger(n) || n<1) ||
+        entries.reduce((sum,[,n])=>sum+n,0)>data.errors) return false;
+  }
+  const keys=Object.keys(data).filter(key=>key!=='issues');
   if (!keys.length || keys.some(k=>!fields.includes(k) || !Number.isSafeInteger(data[k]) ||
       data[k]<1 || data[k]>(k==='seconds'?86400:k==='views'?1:100))) return false;
   const outcomes=['successes','conflicts','full','creditCap','contested','rejected','silent'];
@@ -41,7 +52,12 @@ export default {
         if (!length || length>1024) return reply(413);
         const data=await request.json().catch(()=>null);
         if (!valid(data)) return reply(400);
-        await env.DB.prepare(insert).bind(day,...fields.map(k=>data[k]||0)).run();
+        const daily=env.DB.prepare(insert).bind(day,...fields.map(k=>data[k]||0));
+        if (data.issues) {
+          const details=Object.entries(data.issues).map(([key,n])=>
+            env.DB.prepare(reportIssue).bind(day,...key.split('/'),n));
+          await env.DB.batch([daily,...details]);
+        } else await daily.run();
         if (!data.views) return reply(204);
       }
       const result=await env.DB.prepare(`SELECT

@@ -601,3 +601,42 @@ test('连续切换筛选只应用最后一次，节次配齐后刷新，重置�
   await expect(page.locator('#count')).toHaveText('共 120 条');
   await expect(busy).toBeHidden();
 });
+
+test('手机首屏可查课、看完整时间、选退课，旧内核不依赖较新的数组方法',async({browser})=>{
+  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  const page=await context.newPage();
+  const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{
+    Reflect.deleteProperty(Array.prototype,'at');
+    Reflect.deleteProperty(Object,'hasOwn');
+    Reflect.deleteProperty(window,'structuredClone');
+  });
+  await page.goto('/hnu-course-simulator/');
+  await expect(page.locator('#enter')).toBeInViewport({ratio:1});
+  await page.locator('#enter').tap();
+  await expect(page.locator('#schedule tr')).toHaveCount(5);
+  for(const width of [320,360,390,430,768]){
+    await page.setViewportSize({width,height:800});
+    expect(await page.locator('#tableDivWarp').evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await expect(page.locator('#candidates .course-name').first()).toBeInViewport();
+    await expect(page.locator('#candidates .compact-info').first()).toContainText('示例教师');
+    await expect(first(page)).toBeInViewport();
+    expect((await first(page).boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('#candidates .course-name').first().tap();
+  await expect(page.locator('#seat-detail')).toContainText('星期一');
+  await expect(page.locator('#seat-detail')).toContainText('通知单号');
+  await page.locator('#seats .primary').tap();
+  await first(page).tap();
+  await expect(page.locator('#enrolled')).toContainText('星期一');
+  await page.locator('#enrolled button').tap();
+  await page.locator('#confirm-ok').tap();
+  await expect(page.locator('#enrolled button')).toHaveCount(0);
+  await page.getByRole('tab',{name:'方案外选课'}).tap();
+  await expect(page.getByRole('tab',{name:'方案外选课'})).toHaveAttribute('aria-selected','true');
+  expect(errors).toEqual([]);
+  await context.close();
+});

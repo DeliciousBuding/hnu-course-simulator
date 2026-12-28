@@ -2,7 +2,7 @@
 
 **[进入选课模拟器](https://deliciousbuding.github.io/hnu-course-simulator/)**　·　[报告问题](https://github.com/DeliciousBuding/hnu-course-simulator/issues/new?template=bug.yml)　·　[课程纠错](https://github.com/DeliciousBuding/hnu-course-simulator/issues/new?template=course.yml)　·　[提建议](https://github.com/DeliciousBuding/hnu-course-simulator/issues/new?template=idea.yml)
 
-打开页面，点「进入选课」即可练习。想离线用，点顶栏「下载离线版」保存 HTML，之后双击打开。窄屏下部分操作收在「更多」里。
+打开页面，点「进入选课」即可练习。想离线用，点顶栏「下载离线版」保存 HTML，之后双击打开。手机上直接显示课程名、教师、时间、模拟余量和操作，点课名可查完整周次、上课地点和通知单号。导入、导出和设置在「更多」里。
 
 > **免责声明**　本项目由学生独立维护，与湖南大学及教务系统服务商无隶属或授权关系。模拟器不会向学校提交选课或退选请求。课程清单仅供参考，实际开课、余量、选课资格、时间冲突和学分认定以学校通知及正式教务系统为准。练习结果不代表实际选课结果。
 
