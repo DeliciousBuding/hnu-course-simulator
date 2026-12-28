@@ -252,7 +252,7 @@ test('超级模拟方案外先空表，提交筛选才加载，刷新、清空�
   await page.locator('[type=reset]').click();
   await expect(rows).toHaveCount(0);
   await page.locator('[name=skxq]').selectOption('1');
-  await submit.click();
+  await expect(page.locator('#loading')).toBeVisible();
   await expect(first(page)).toBeVisible();
   await submit.click();
   await page.getByRole('tab',{name:'主修选课'}).click();
@@ -261,7 +261,6 @@ test('超级模拟方案外先空表，提交筛选才加载，刷新、清空�
   await expect(rows).toHaveCount(0);
   await expect(submit).toBeEnabled();
   await page.locator('[name=sfym]').check();
-  await submit.click();
   await expect(first(page)).toBeVisible();
   await page.locator('header [data-action=reset]').click();
   await page.locator('#confirm-ok').click();
@@ -377,7 +376,7 @@ test('选班后保留批次和跨班主修，只有实际冲突被过滤',async 
   await expect(page.locator('#candidates')).toContainText('示例专业2404班');
   const initial=await page.locator('#count').innerText();
   await filters.locator('[name=sfct]').uncheck();
-  await filters.locator('[type=submit]').click();
+  await expect(page.locator('#loading')).toBeVisible();
   await expect(page.locator('#count')).toHaveText('共 6 条');
   await expect(page.locator('#candidates td.conflict:not(:empty)').first()).toBeVisible();
   await filters.locator('[type=reset]').click();
@@ -386,7 +385,6 @@ test('选班后保留批次和跨班主修，只有实际冲突被过滤',async 
   await page.getByRole('tab',{name:'通识选修课'}).click();
   await expect(page.locator('#count')).toHaveText('共 27 条');
   await page.locator('[name=sfct]').uncheck();
-  await page.locator('#filters [type=submit]').click();
   await expect(page.locator('#count')).toHaveText('共 32 条');
 });
 
@@ -572,11 +570,34 @@ test('开课对象优先，预置参考必修属性，两版通选分类独立�
   await expect(ids).toHaveText(['S6']);
   await page.getByRole('tab',{name:'通识选修课'}).click();
   await page.locator('#module').selectOption('2024:自然');
-  await page.locator('#filters [type=submit]').click();
   await expect(ids).toHaveText(['S7']);
   await page.locator('#module').selectOption('2020:历史');
-  await page.locator('#filters [type=submit]').click();
   await expect(ids).toHaveText(['S8']);
   await page.locator('#filters [type=reset]').click();
   await expect(ids).toHaveText(['S7','S8']);
+});
+
+test('连续切换筛选只应用最后一次，节次配齐后刷新，重置可取消',async ({page})=>{
+  await enter(page);
+  const busy=page.locator('#loading');
+  const full=page.locator('[name=sfym]');
+  await full.check();
+  await expect(busy).toBeVisible();
+  await full.uncheck();
+  await expect(busy).toBeHidden();
+  await expect(page.locator('#count')).toHaveText('共 120 条');
+  await full.check();
+  await expect(busy).toBeHidden();
+  await expect(page.locator('#candidates .seat-count.full')).toHaveCount(0);
+  await page.locator('#filters [type=reset]').click();
+  await page.locator('[name=skjc]').selectOption('1');
+  await expect(busy).toBeHidden();
+  await page.locator('[name=skxq]').selectOption('1');
+  await page.locator('[name=endJc]').selectOption('2');
+  await expect(page.locator('#candidates tr')).toHaveCount(4);
+  await full.check();
+  await page.locator('#filters [type=reset]').click();
+  await page.waitForTimeout(350);
+  await expect(page.locator('#count')).toHaveText('共 120 条');
+  await expect(busy).toBeHidden();
 });

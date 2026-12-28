@@ -408,7 +408,7 @@ SOFTWARE.
         <thead><tr><th>通知单编号</th><th>课程编号</th><th>课程名称</th><th>上课班级</th><th>课程备注</th><th>学分</th><th>上课教师</th><th>上课时间</th><th>上课地点</th><th>上课校区</th><th>时间冲突</th><th aria-describedby="capacity-note">模拟余量</th><th>操作</th></tr></thead>
         <tbody id="candidates"></tbody>
       </table>
-      <p id="query-hint" role="status" hidden>方案外课程默认不加载。请输入课程、上课教师或选择筛选条件，再点「查询」。</p>
+      <p id="query-hint" role="status" hidden>方案外课程默认不加载。切换筛选条件可自动查询，输入课程或教师后按回车。</p>
     </div>
     <div id="loading" role="status"><span>正在加载中...</span></div>
     </div>
@@ -1211,10 +1211,7 @@ function resetQuery() {
   const form = $('filters');
   form.reset();
   form.elements.sfct.checked = state.scenario !== 'conflict';
-  const button=form.querySelector('[type=submit]');
-  button.disabled=false;
-  button.textContent='查询';
-  if (!inFlight?.syncing) $('tableDivWarp').removeAttribute('aria-busy');
+  finishSearch();
   query = state.scenario==='super' && tab===labels[3] ? null : new URLSearchParams(new FormData(form));
   page=1;
   $('tableDivWarp').scrollTo(0,0);
@@ -1863,34 +1860,53 @@ for (let i=1;i<=12;i++) {
   for (const select of ['skjc','endJc']) filters.elements[select].add(new Option(i,i));
 }
 let searchNumber=0;
-filters.onsubmit=async e=>{
-  e.preventDefault();
+function finishSearch() {
+  const button=filters.querySelector('[type=submit]');
+  button.disabled=false;
+  button.textContent='查询';
+  if (!inFlight?.syncing) $('tableDivWarp').removeAttribute('aria-busy');
+}
+filters.onsubmit=e=>{ e.preventDefault(); searchCourses(false); };
+filters.onchange=e=>{
+  if (!e.target.matches('select,input[type=checkbox]')) return;
+  if (pending()) {
+    const field=e.target;
+    if (field.type==='checkbox') field.checked=query?query.has(field.name):field.defaultChecked;
+    else field.value=query?.get(field.name)||'';
+    return;
+  }
+  searchCourses(true);
+};
+async function searchCourses(auto) {
+  if (pending()) return;
+  const ticket=++searchNumber;
   const q=new URLSearchParams(new FormData(filters));
+  const start=q.get('skjc'), end=q.get('endJc');
+  if ((start || end) && (!q.get('skxq') || !start || !end || +start>+end)) {
+    finishSearch();
+    if (!auto || (start && end && +start>+end)) notify('请选择星期及完整的起止节次。','error');
+    return;
+  }
   if (state.scenario==='super' && tab===labels[3] &&
       !['kcxx','skls','skxq','skjc','endJc','sfym'].some(k=>q.get(k)?.trim()) && q.has('sfct')) {
     resetQuery();
-    filters.elements.kcxx.focus();
+    if (!auto) filters.elements.kcxx.focus();
     return;
   }
-  const start=q.get('skjc'), end=q.get('endJc');
-  if ((start || end) && (!q.get('skxq') || !start || !end || +start>+end)) {
-    notify('请选择星期及完整的起止节次。','error'); return;
-  }
-  if (pending()) return;
-  usage.count('queries');
-  if (tab===labels[3]) usage.count('outside');
-  const ticket=++searchNumber;
-  const button=filters.querySelector('[type=submit]');
-  if (state.scenario==='super') {
+  const peak=state.scenario==='super';
+  if (auto || peak) {
+    const button=filters.querySelector('[type=submit]');
     button.disabled=true;
     button.replaceChildren(element('i',null,'spin'),'查询中');
     $('tableDivWarp').setAttribute('aria-busy','true');
-    await new Promise(r=>setTimeout(r,500+Math.floor(Math.random()*1400)));
+    await new Promise(r=>setTimeout(r,peak?500+Math.floor(Math.random()*1400):240));
     if (ticket!==searchNumber || !checkSession()) return;
-    $('tableDivWarp').removeAttribute('aria-busy');
-    button.disabled=false;
-    button.textContent='查询';
+    finishSearch();
     if (inFlight || unconfirmed) return;
+  }
+  usage.count('queries');
+  if (tab===labels[3]) usage.count('outside');
+  if (peak) {
     const failure=Math.random();
     if (failure<.18) usage.count('queryFailures');
     if (failure>=.12 && failure<.18) {
@@ -1905,7 +1921,7 @@ filters.onsubmit=async e=>{
     }
   }
   query=q; page=1; $('tableDivWarp').scrollTo(0,0); drawCandidates();
-};
+}
 filters.querySelector('[type=reset]').onclick=e=>{ e.preventDefault(); resetQuery(); };
 $('prev').onclick=()=>{ page--; drawCandidates(); $('tableDivWarp').scrollTop=0; };
 $('next').onclick=()=>{ page++; drawCandidates(); $('tableDivWarp').scrollTop=0; };
