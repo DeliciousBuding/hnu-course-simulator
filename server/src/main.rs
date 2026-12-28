@@ -224,7 +224,9 @@ async fn student_data(State(state): State<AppState>, session: Option<Extension<S
     };
     let xn = term.xn.unwrap_or_else(current_academic_year);
     let xq = term.xq.unwrap_or_else(current_semester);
-    let hdjw = HdjwToken::acquire_by_cas_login(&cas).await.map_err(|error| api_error(StatusCode::BAD_GATEWAY, &error.to_string()))?;
+    let hdjw = HdjwToken::acquire_by_cas_login(&cas)
+        .await
+        .map_err(|_| api_error(StatusCode::BAD_GATEWAY, "教务系统暂时无法连接，请稍后重试"))?;
     let mut notices: Vec<String> = Vec::new();
     let table = match hdjw::get_class_table(&hdjw, xn, xq).await {
         Ok(table) => serde_json::to_value(table).unwrap_or_else(|_| serde_json::json!([])),
