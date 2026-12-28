@@ -73,6 +73,8 @@ struct StudentData {
     grades: serde_json::Value,
     class_table: serde_json::Value,
     plan: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    notice: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -223,14 +225,17 @@ async fn student_data(State(state): State<AppState>, session: Option<Extension<S
     let xn = term.xn.unwrap_or_else(current_academic_year);
     let xq = term.xq.unwrap_or_else(current_semester);
     let hdjw = HdjwToken::acquire_by_cas_login(&cas).await.map_err(|error| api_error(StatusCode::BAD_GATEWAY, &error.to_string()))?;
-    let xgxt = XgxtToken::acquire_by_cas_login(&cas).await.map_err(|error| api_error(StatusCode::BAD_GATEWAY, &error.to_string()))?;
-    let (personal, table) = tokio::join!(
-        xgxt::get_person_info(&xgxt),
-        hdjw::get_class_table(&hdjw, xn, xq),
-    );
-    let personal = personal.map_err(|error| api_error(StatusCode::BAD_GATEWAY, &error.to_string()))?;
-    let table = table.map_err(|error| api_error(StatusCode::BAD_GATEWAY, &error.to_string()))?;
-    let first_year = personal.enter_year.min(xn);
+    let table = hdjw::get_class_table(&hdjw, xn, xq)
+        .await
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, &error.to_string()))?;
+    let (personal, notice) = match XgxtToken::acquire_by_cas_login(&cas).await {
+        Ok(xgxt) => match xgxt::get_person_info(&xgxt).await {
+            Ok(personal) => (serde_json::to_value(personal).unwrap_or_default(), None),
+            Err(_) => (fallback_personal_info(&student_id), Some("学工系统暂不可用，已保留教务数据".to_string())),
+        },
+        Err(_) => (fallback_personal_info(&student_id), Some("学工系统暂不可用，已保留教务数据".to_string())),
+    };
+    let first_year = personal.get("enter_year").and_then(serde_json::Value::as_u64).unwrap_or(xn as u64) as u16;
     let mut grades = Vec::new();
     for year in first_year..=xn {
         for semester in 1_u8..=2_u8 {
@@ -241,8 +246,22 @@ async fn student_data(State(state): State<AppState>, session: Option<Extension<S
             grades.append(&mut semester_grades);
         }
     }
-    let plan = find_plan(&personal.major, &personal.class);
-    Ok(Json(StudentData { student_id, personal_info: serde_json::to_value(personal).unwrap_or_default(), grades: serde_json::to_value(grades).unwrap_or_default(), class_table: serde_json::to_value(table).unwrap_or_default(), plan }))
+    let major = personal.get("major").and_then(serde_json::Value::as_str).unwrap_or_default();
+    let class_name = personal.get("class").and_then(serde_json::Value::as_str).unwrap_or_default();
+    let plan = find_plan(major, class_name);
+    Ok(Json(StudentData { student_id, personal_info: personal, grades: serde_json::to_value(grades).unwrap_or_default(), class_table: serde_json::to_value(table).unwrap_or_default(), plan, notice }))
+}
+
+fn fallback_personal_info(student_id: &str) -> serde_json::Value {
+    let enter_year = student_id.get(..4).and_then(|value| value.parse::<u16>().ok()).unwrap_or_default();
+    let major = student_id.get(4..8).unwrap_or_default();
+    serde_json::json!({
+        "name": "湖大同学",
+        "enter_year": enter_year,
+        "stu_id": student_id,
+        "major": major,
+        "class": student_id.get(..10).unwrap_or(student_id)
+    })
 }
 
 fn find_plan(major_code: &str, class_name: &str) -> Option<serde_json::Value> {
@@ -253,6 +272,7 @@ fn find_plan(major_code: &str, class_name: &str) -> Option<serde_json::Value> {
     }).map(|plan| serde_json::json!({
         "version": plan.version,
         "requiredCredits": plan.required_credits,
+        "majorName": plan.major_names.first().cloned().unwrap_or_default(),
         "categories": plan.categories,
         "source": plan.source
     }))
@@ -299,7 +319,7 @@ fn current_semester() -> u8 {
 
 #[cfg(test)]
 mod tests {
-    use super::find_plan;
+    use super::{fallback_personal_info, find_plan};
 
     #[test]
     fn matches_2024_computer_science_plan_code() {
@@ -311,5 +331,14 @@ mod tests {
     #[test]
     fn leaves_unknown_major_unmatched() {
         assert!(find_plan("9999", "2024999901").is_none());
+    }
+
+    #[test]
+    fn builds_a_safe_personal_fallback_from_student_id() {
+        let student_id = format!("2024{}{}", "0803", "0406");
+        let personal = fallback_personal_info(&student_id);
+        assert_eq!(personal["enter_year"], 2024);
+        assert_eq!(personal["major"], "0803");
+        assert_eq!(personal["class"], "2024080304");
     }
 }
