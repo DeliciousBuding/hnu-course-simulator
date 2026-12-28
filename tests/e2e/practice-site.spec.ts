@@ -97,7 +97,8 @@ for (const [mode,expected,msg] of [
     await page.locator('[data-action=log]').click();
     await expect(page.locator('#records')).toContainText(msg);
     await page.reload();
-    await expect(page.locator('#entry-selected')).toContainText('已选 '+expected+' 门');
+    if (expected) await expect(page.locator('#entry-selected')).toContainText('已选 '+expected+' 门');
+    else await expect(page.locator('#entry-selected')).toBeHidden();
   });
 }
 
@@ -108,7 +109,7 @@ test('用户数据隔离，预置、清空和切换轮次保留正确状态',asy
   await expect(page.locator('#enrolled button')).toHaveCount(5);
   const other=await browser.newPage();
   await other.goto(page.url());
-  await expect(other.locator('#entry-selected')).toContainText('已选 0');
+  await expect(other.locator('#entry-selected')).toBeHidden();
   await other.close();
   await page.locator('header [data-action=reset]').click();
   await page.locator('#confirm-ok').click();
@@ -322,7 +323,8 @@ test('课表延迟后自动显示，已选记录只算一次',async ({page})=>{
 test('行政班范围匹配，核对后追加并去重',async ({page})=>{
   await enter(page);
   const open=async()=>{
-    await page.locator('header [data-action=import]').click();
+    await page.locator('[data-action=settings]').click();
+    await page.locator('[data-action=import]').click();
     await page.locator('#import [data-action=class]').click();
     await page.locator('#class-name').fill('示例专业2402');
   };
@@ -417,7 +419,7 @@ test('超级模拟新窗口使旧窗口的排队请求失效',async ({page,conte
   await expect(page.locator('#expired')).toBeVisible();
   await expect(other.locator('#workspace')).toBeVisible();
   await page.locator('#reenter').click();
-  await expect(page.locator('#entry-selected')).toContainText('已选 0 门');
+  await expect(page.locator('#entry-selected')).toBeHidden();
   await expect(other.locator('#expired')).toBeHidden();
 });
 
@@ -444,7 +446,8 @@ test('行政班下拉、搜索和键盘可用，换班只移除旧班自动预�
   await select.selectOption('示例专业2402班');
   await expect(page.locator('#class-list input:checked')).toHaveCount(4);
   await page.locator('#class-apply').click();
-  await page.locator('header [data-action=import]').click();
+  await page.locator('[data-action=settings]').click();
+  await page.locator('[data-action=import]').click();
   await page.locator('#import-text').fill('课程编码,课程名称,学分,上课时间\nCUSTOM,自选课,1,1-8周 星期日 11-12');
   await page.locator('#apply').click();
   await page.reload();
@@ -471,7 +474,7 @@ test('只设置班级不强制选课，取消换班保留批次和已选',async 
   await page.locator('#class-names').selectOption('示例专业2601班');
   await page.locator('#class-list input').uncheck();
   await page.locator('#class-apply').click();
-  await expect(page.locator('#entry-selected')).toContainText('已选 0 门');
+  await expect(page.locator('#entry-selected')).toBeHidden();
   await page.locator('#round').selectOption('5a');
   await page.locator('#choose-class').click();
   await page.locator('#class-names').selectOption('示例专业2402班');
@@ -639,4 +642,22 @@ test('手机首屏可查课、看完整时间、选退课，旧内核不依赖�
   await expect(page.getByRole('tab',{name:'方案外选课'})).toHaveAttribute('aria-selected','true');
   expect(errors).toEqual([]);
   await context.close();
+});
+
+test('手机首屏可选班或直接进入，切换模式后保留当前选择',async ({page})=>{
+  await page.goto('/hnu-course-simulator/');
+  for (const width of [320,390]) {
+    await page.setViewportSize({width,height:640});
+    await expect(page.locator('#choose-class')).toBeInViewport({ratio:1});
+    await expect(page.locator('#enter')).toBeInViewport({ratio:1});
+    const tops=await page.locator('[data-mode]').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().top));
+    expect(new Set(tops).size).toBe(1);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await expect(page.locator('#entry-selected')).toBeHidden();
+  const help=await page.locator('#scenario-help').innerText();
+  await page.locator('[data-mode=rush]').click();
+  await page.reload();
+  await expect(page.locator('[data-mode=rush]')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('#scenario-help')).not.toHaveText(help);
 });

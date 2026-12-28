@@ -41,6 +41,7 @@ test('启动倒计时后刷新仍按原截止时间开抢',async ({page})=>{
 });
 
 test('粘贴 Excel、单双周、冲突过滤、导出和重复导入',async ({page})=>{
+  await page.locator('[data-action=settings]').click();
   await page.locator('[data-action=import]').click();
   const text='课程编码\t课程名称\t学分\t上课时间\nA01\t已有甲\t3\t1-16双周 星期一 1-2\nA02\t已有乙\t2\t周三第0506节第(1-8单)周';
   await page.locator('#import-text').fill(text);
@@ -60,6 +61,7 @@ test('粘贴 Excel、单双周、冲突过滤、导出和重复导入',async ({p
   const file = await download;
   const bytes=readFileSync(await file.path());
   expect(JSON.parse(bytes.toString()).enrolled).toHaveLength(2);
+  await page.locator('[data-action=settings]').click();
   await page.locator('[data-action=import]').click();
   await page.locator('#import-file').setInputFiles({ name:'saved.json',mimeType:'application/json',buffer:bytes });
   await expect(page.locator('#preview')).toContainText('跳过重复 2 条');
@@ -67,18 +69,23 @@ test('粘贴 Excel、单双周、冲突过滤、导出和重复导入',async ({p
 });
 
 test('CSV 拆学时去重、按通知单导入、错误输入整体拒绝',async ({page})=>{
+  await page.locator('[data-action=settings]').click();
   await page.locator('[data-action=import]').click();
   const csv='通知单号,课程名称,课程编码,学分,上课时间\nA-01,课程甲,A,4,"1,3,5周 星期一 1-2"\nA-02,课程甲,A,4,2-4周 星期二 3-4';
   await page.locator('#import-file').setInputFiles({name:'t.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
   await expect(page.locator('#preview')).toContainText('合计 4 学分');
   await page.locator('#apply').click();
+  await page.locator('[data-action=settings]').click();
   await page.locator('[data-action=import]').click();
   await page.locator('#import-text').fill('DEMO102-01\ninvalid');
   await expect(page.locator('#apply')).toBeDisabled();
   await expect(page.locator('#preview')).toContainText('第 2 条');
   await page.locator('#import-text').fill('DEMO102-01');
   await page.locator('#apply').click();
-  await expect(page.locator('#entry-selected')).toContainText('已选 3 门 · 9 学分');
+  await expect(page.locator('#entry-selected')).toContainText('已选 2 门 · 9 学分');
+  await page.locator('#enter').click();
+  await expect(page.locator('#enrolled button')).toHaveCount(3);
+  await expect(page.locator('#stats')).toContainText('已选 2 门 · 9 学分');
 });
 
 test('离线视口边界、全屏和规则弹窗',async ({page})=>{
