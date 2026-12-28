@@ -30,7 +30,10 @@ test('三种场景入口、六个分类、翻页、筛选和重置', async ({pag
   await page.locator('#prev').click();
   for (const tab of await page.getByRole('tab').all()) {
     await tab.click();
-    await expect(first(page)).toBeVisible();
+    if (await tab.innerText()==='辅修选课') {
+      await expect(first(page)).toHaveCount(0);
+      await expect(page.locator('#candidates')).toContainText('暂无个人辅修方案');
+    } else await expect(first(page)).toBeVisible();
   }
   await page.getByRole('tab',{name:'主修选课'}).click();
   await page.locator('[name=skxq]').selectOption('1');
@@ -371,15 +374,15 @@ test('选班后保留批次和跨班主修，只有实际冲突被过滤',async 
   await expect(filters.locator('[name=sfym]')).not.toBeChecked();
   await expect(filters.locator('[name=sfct]')).toBeChecked();
   await expect(filters.getByRole('checkbox',{name:/过滤限选课程/})).toBeDisabled();
-  await expect(page.locator('#candidates')).toContainText('示例专业2601班');
+  await expect(page.locator('#candidates')).toContainText('示例专业2404班');
   const initial=await page.locator('#count').innerText();
   await filters.locator('[name=sfct]').uncheck();
   await filters.locator('[type=submit]').click();
-  await expect(page.locator('#count')).toHaveText('共 120 条');
+  await expect(page.locator('#count')).toHaveText('共 6 条');
   await expect(page.locator('#candidates td.conflict:not(:empty)').first()).toBeVisible();
   await filters.locator('[type=reset]').click();
   await expect(page.locator('#count')).toHaveText(initial);
-  await expect(page.locator('#candidates')).toContainText('示例专业2601班');
+  await expect(page.locator('#candidates')).toContainText('示例专业2404班');
   await page.getByRole('tab',{name:'通识选修课'}).click();
   await expect(page.locator('#count')).toHaveText('共 27 条');
   await page.locator('[name=sfct]').uncheck();
@@ -480,4 +483,48 @@ test('只设置班级不强制选课，取消换班保留批次和已选',async 
   await page.locator('#choose-class').click();
   await page.locator('#class-apply').click();
   await expect(page.locator('#round')).toHaveValue('5a');
+});
+
+test('按课号归属，跨班讲授和指导同属主修，换专业后转为方案外',async ({page})=>{
+  const rows=[
+    ['A','同班课','甲班2401班','专业核心','正常'],
+    ['B','配套课','甲班2401-2402班','专业选修','正常'],
+    ['B','配套课','甲班2401班','专业选修','指导'],
+    ['B','配套课','甲班2402班','专业选修','指导'],
+    ['C','其他核心','乙班2401班','专业核心','正常'],
+    ['D','仅方案中有','乙班2401班','专业选修','正常'],
+    ['E','外语专项','甲班2401班','通识必修','正常'],
+    ['F','其他基础','乙班2401班','专业基础','正常']
+  ].map(([code,name,openClass,category,noticeType],i)=>({
+    id:'T'+i,code,name,openClass,category,noticeType,credit:2,teacher:'教师',
+    tab:category==='专业选修'?'方案外选课':'主修选课',slots:[{day:1,period:i+1,weeks:[1]}]
+  }));
+  const data={term:'2026-2027-2',courses:rows,curriculum:{plans:{'甲班24':['D']},special:{E:'second'}},
+    capacity:{reference:{},estimated:{}}};
+  await page.route('**/sample',r=>r.fulfill({contentType:'text/html; charset=utf-8',
+    body:readFileSync('index.html','utf8').replace('type="application/json">null','type="application/json">'+JSON.stringify(data))}));
+  await page.goto('/sample');
+  await page.locator('#choose-class').click();
+  await page.locator('#class-names').selectOption('甲班2401班');
+  await expect(page.locator('#class-list input')).toHaveCount(3);
+  await page.locator('#class-list input').nth(1).check();
+  await page.locator('#class-apply').click();
+  await page.locator('#enter').click();
+  const ids=page.locator('#candidates tr td:first-child');
+  await expect(ids).toHaveText(['T0','T1','T2','T3','T5']);
+  await expect(page.locator('#enrolled')).toContainText('待核对指导课');
+  await expect(page.locator('#grid .block.alt')).toHaveCount(0);
+  await page.getByRole('tab',{name:'方案外选课'}).click();
+  await expect(ids).toHaveText(['T4']);
+  await page.getByRole('tab',{name:/四史/}).click();
+  await expect(ids).toHaveText(['T6']);
+  await page.getByRole('button',{name:'返回轮次'}).click();
+  await page.locator('#choose-class').click();
+  await page.locator('#class-names').selectOption('乙班2401班');
+  await page.locator('#class-apply').click();
+  await page.locator('#enter').click();
+  await expect(ids).toHaveText(['T4','T5','T7']);
+  await page.getByRole('tab',{name:'方案外选课'}).click();
+  await expect(ids).toHaveText(['T0','T1','T2','T3']);
+  await expect(page.locator('#grid .block.alt')).toHaveCount(1);
 });

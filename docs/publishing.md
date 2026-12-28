@@ -9,8 +9,11 @@
 ```sh
 python -m pip install pandas xlrd openpyxl
 python scripts/import-catalog.py data/课程清单.xls --capacity data/容量汇总.xlsx --term 2026-2027-2 --out data/2026-2027-2.json
-node scripts/build-standalone.mjs --catalog data/2026-2027-2.json
+python scripts/attach-curriculum.py data/2026-2027-2.json data/curriculum data/classified.json
+node scripts/build-standalone.mjs --catalog data/classified.json
 ```
+
+培养方案和专项清单仅保存在忽略目录。将各专业正式方案的课程表导出为 UTF-8 文本，文件名为专业简称加两位年级，例如 `示例专业24.txt`。另备 `special.json`，含 `term` 和按通知及附件整理的课程编码数组 `history`（四史）、`ideology`（选择性必修）、`language`（分级外语）、`foreign`（外语类通识）、`second`（二外）。重叠时以靠后的专项为准。年级规则按本次春季通知配置，换学期时需核对。生成后复核同年级开课名单、专项和方案内课号，禁止提交含数据的构建产物。无培养方案文本时仍可按开课名单推断。
 
 可选参数 `--capacity` 指向按栏目分类的汇总表。只用教学班号匹配容量，核对课程编号与已选人数，多时段重复行不重复计数。容量冲突、人数不符或学期不符时停止导入。没有容量时，按课程分类和通知单类别分组，至少有 10 个不同教学班才用容量中位数，样本不足时生成模拟余量。省略汇总表时全部使用模拟生成。
 
@@ -21,7 +24,7 @@ node scripts/build-standalone.mjs --catalog data/2026-2027-2.json
 在仓库启用 GitHub Actions 部署 Pages。确保当前 GitHub CLI 账号可以管理该仓库的 github-pages 环境，当前分支与远端 main 一致。
 
 ```sh
-node scripts/publish-pages.mjs data/2026-2027-2.json
+node scripts/publish-pages.mjs data/classified.json
 ```
 
 脚本将压缩后的清单临时传入 Pages 环境。工作流校验 HTML 的 SHA-256 后，只发布一个入口文件。发布结束检查运行结果、环境中无残留的 `PAGES_CATALOG_` 临时值、部署中间产物已清理。在线核对下载件与本地成品的 SHA-256。
