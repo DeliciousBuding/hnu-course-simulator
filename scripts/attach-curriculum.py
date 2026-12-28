@@ -1,4 +1,5 @@
 """用私有的培养方案文本和专项清单补充学期数据，不修改原始教学班。"""
+from collections import defaultdict
 import argparse
 import json
 import re
@@ -36,15 +37,104 @@ def attach(data, folder):
     data["curriculum"] = {"plans": plans, "special": dict(sorted(special.items()))}
 
 
+def attach_tables(data, source, summary):
+    import pandas as pd
+    from openpyxl import load_workbook
+
+    courses = {c["id"]: c for c in data["courses"]}
+    raw = pd.read_excel(source, header=None, dtype=str, keep_default_na=False)
+    if data["term"] not in raw.iloc[0, 0]:
+        raise ValueError("原始清单学期不符")
+    details = {}
+    fields = {str(label).strip(): i for i, label in enumerate(raw.iloc[1])}
+    for i, row in enumerate(raw.iloc[2:].itertuples(index=False, name=None), start=3):
+        ident, code, name, audience, exam = (
+            row[fields[key]].strip() for key in ("通知单号", "课程编码", "课程名称", "开课班级", "考核方式")
+        )
+        if not ident:
+            continue
+        c = courses.get(ident)
+        if not c or (code, name, audience) != (c["code"], c["name"], c["openClass"]):
+            raise ValueError(f"原始清单第 {i} 行与教学班不一致")
+        details[ident] = {"exam": exam} if exam in ("考试", "考查") else {}
+    if details.keys() != courses.keys():
+        raise ValueError("原始清单缺少教学班")
+
+    book = load_workbook(summary, read_only=True, data_only=True)
+    try:
+        def records(prefix):
+            sheet, = [w for w in book if w.title.startswith(prefix)]
+            if data["term"] not in str(sheet.cell(1, 1).value):
+                raise ValueError(f"{prefix}学期不符")
+            return sheet.iter_rows(min_row=3, values_only=True)
+
+        # 课号、年级、面向专业同时匹配，避免同名课堂或开课院系误判。
+        roster = defaultdict(set)
+        for row in records("班级课表全量"):
+            if row[17] in ("必修", "选修", "选择性必修"):
+                roster[(row[5], str(row[2]), row[3])].add(row[17])
+        seen = set()
+        for r in records("全校教学班总表"):
+            c = courses.get(r[7])
+            if not c:
+                continue
+            if c["code"] != r[3] or re.sub(r"[\[\] ]", "", r[24] or "") != c["openClass"]:
+                raise ValueError("汇总表课号或开课对象不一致")
+            info = details[c["id"]]
+            if c["id"] in seen:
+                if info.get("attribute") and r[9] != info["attribute"]:
+                    raise ValueError("同一教学班的课程属性存在冲突")
+                continue
+            seen.add(c["id"])
+            if r[9] not in ("必修", "选修", "选择性必修"):
+                continue
+            info["attribute"] = r[9]
+            audiences = [roster.get((c["code"], year, major), set())
+                         for year in str(r[25] or "").split("/")
+                         for major in str(r[26] or "").split("；")]
+            if r[25] and r[26] and all(values == {r[9]} for values in audiences):
+                info["verified"] = True
+
+        modules = {"2024": {}, "2020": {}}
+        for sheet in book:
+            version = "2024" if sheet.title.startswith("通识-") else "2020" if sheet.title.startswith("2020模块-") else None
+            if not version:
+                continue
+            for r in records(sheet.title):
+                if not r[3] or not r[1]:
+                    continue
+                if modules[version].setdefault(r[3], r[1]) != r[1]:
+                    raise ValueError("通识课程对应多个模块，请核对清单")
+        for c in courses.values():
+            if c["category"] == "通识选修":
+                for version, mapping in modules.items():
+                    if c["code"] in mapping:
+                        details[c["id"]][version] = mapping[c["code"]]
+        for r in records("体育课程"):
+            if r[7] in details and r[3] == courses[r[7]]["code"]:
+                sport = r[1].split("·")[-1].strip()
+                if re.fullmatch(r"[\u4e00-\u9fffⅠⅡⅢⅣ（）()L]{1,24}", sport):
+                    details[r[7]]["sport"] = sport
+    finally:
+        book.close()
+    data["teaching"] = details
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("catalog", type=Path)
     parser.add_argument("folder", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--source", type=Path, help="原始课程清单 xls")
+    parser.add_argument("--summary", type=Path, help="分类汇总表 xlsx")
     args = parser.parse_args()
-    if args.catalog.resolve() == args.output.resolve():
+    if bool(args.source) != bool(args.summary):
+        parser.error("--source 和 --summary 需要同时提供")
+    if args.output.resolve() in {f.resolve() for f in (args.catalog, args.source, args.summary) if f}:
         parser.error("请保留原始课表，另选输出文件")
     data = json.loads(args.catalog.read_text(encoding="utf-8"))
     attach(data, args.folder)
+    if args.source:
+        attach_tables(data, args.source, args.summary)
     args.output.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print("方案数", len(data["curriculum"]["plans"]), "专项课号", len(data["curriculum"]["special"]))

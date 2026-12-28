@@ -9,11 +9,13 @@
 ```sh
 python -m pip install pandas xlrd openpyxl
 python scripts/import-catalog.py data/课程清单.xls --capacity data/容量汇总.xlsx --term 2026-2027-2 --out data/2026-2027-2.json
-python scripts/attach-curriculum.py data/2026-2027-2.json data/curriculum data/classified.json
+python scripts/attach-curriculum.py data/2026-2027-2.json data/curriculum data/classified.json --source data/课程清单.xls --summary data/容量汇总.xlsx
 node scripts/build-standalone.mjs --catalog data/classified.json
 ```
 
-培养方案和专项清单仅保存在忽略目录。将各专业正式方案的课程表导出为 UTF-8 文本，文件名为专业简称加两位年级，例如 `示例专业24.txt`。另备 `special.json`，含 `term` 和按通知及附件整理的课程编码数组 `history`（四史）、`ideology`（选择性必修）、`language`（分级外语）、`foreign`（外语类通识）、`second`（二外）。重叠时以靠后的专项为准。年级规则按本次春季通知配置，换学期时需核对。生成后复核同年级开课名单、专项和方案内课号，禁止提交含数据的构建产物。无培养方案文本时仍可按开课名单推断。
+原始清单提供考核方式和开课名单。分类汇总工作簿应含全校教学班总表、班级课表全量、体育课程和两版通识分类。按教学班号及课号核对课程属性，通识模块按课号匹配。班级课表缺少未排时间的课堂，因此不能用它替换原始清单。新学期如栏目变动，先检查表头和对照结果。
+
+培养方案和专项清单仅保存在忽略目录。将各专业正式方案的课程表导出为 UTF-8 文本，文件名为专业简称加两位年级，例如 `示例专业24.txt`。另备 `special.json`，含 `term` 和按通知及附件整理的课程编码数组 `history`（四史）、`ideology`（选择性必修）、`language`（分级外语）、`foreign`（外语类通识）、`second`（二外）。重叠时以靠后的专项为准。年级规则按本次春季通知配置，换学期时需核对。生成后复核同年级开课名单、专项和方案内课号，禁止提交含数据的构建产物。无需提供培养方案文本即可按开课名单推断，只有专项清单时保留 special.json 即可。
 
 可选参数 `--capacity` 指向按栏目分类的汇总表。只用教学班号匹配容量，核对课程编号与已选人数，多时段重复行不重复计数。容量冲突、人数不符或学期不符时停止导入。没有容量时，按课程分类和通知单类别分组，至少有 10 个不同教学班才用容量中位数，样本不足时生成模拟余量。省略汇总表时全部使用模拟生成。
 

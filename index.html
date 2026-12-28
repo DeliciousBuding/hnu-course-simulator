@@ -176,7 +176,11 @@ td.conflict{color:var(--red)}
 #message.success{background:#f1fcf6;border-color:#c9ecdb;color:#167056}
 .seat-count{min-width:36px;padding:2px 6px;background:none;color:#2b63b4;border:0;text-decoration:underline dotted;text-underline-offset:4px}
 .seat-count.full{color:var(--dim)}
-#seat-detail{white-space:pre-line}
+#seat-detail{white-space:pre-line;overflow-wrap:anywhere}
+#module{width:clamp(120px,14vw,184px)}
+#dataView .course-name{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:0;border:none;background:none;color:#235caa;text-align:left}
+#dataView .course-name:hover{text-decoration:underline}
+#dataView .course-name:focus-visible{outline-offset:-2px}
 dialog{border:none;border-radius:8px;padding:0;width:min(540px,94vw);max-height:88dvh;color:var(--ink);box-shadow:0 12px 45px #08173940}
 dialog::backdrop{background:#11223859}
 dialog .content{padding:16px 20px;display:grid;gap:12px}
@@ -381,7 +385,7 @@ SOFTWARE.
     </div>
     <form id="filters">
       <div class="row">
-        <label id="gg-type" hidden>通选课类别<select disabled><option>全部（未细分）</option></select></label>
+        <label id="gg-type" hidden>通选课类别<select name="module" id="module"><option value="">全部</option></select></label>
         <label>课程(编号/名称)<input name="kcxx" type="text" autocomplete="off"></label>
         <label>上课教师<input name="skls" type="text" autocomplete="off"></label>
         <label>星期<select name="skxq"><option value="">请选择</option></select></label>
@@ -447,7 +451,7 @@ SOFTWARE.
       <label>搜索班级<input type="search" id="class-name" placeholder="简称或班号" autocomplete="off"></label>
       <label>行政班<select id="class-names"></select></label>
     </div>
-    <small>按开课名单预勾部分必修课，专项课请进入对应模块选择。时间待定的课只计学分。</small>
+    <small>按开课名单和课程属性预勾。表列必修请核对个人课表，可取消勾选。时间待定的课只计学分。</small>
     <div id="class-list" role="group" aria-label="核对预置课程"></div>
     <div id="class-summary" role="status"></div>
   </div>
@@ -482,8 +486,8 @@ SOFTWARE.
   <div class="content">
     <p>本工具由学生独立维护，未接入学校教务系统。练习不会选上或退掉真实课程，请到学校教务系统确认正式结果。</p>
     <p>有参考容量的课堂按容量减已选人数计算，最低为 0。缺失容量时按同类课堂估算，样本不足时模拟生成。热门抢课和超级模拟还会模拟其他同学选退课。点击余量数字可以查看来源。选课还会检查时段冲突和学分上限，同一课程编码按最高学分计一次。</p>
-    <p>星期、节次和教学周同时重叠才算时间冲突。尚未公布的时段无法判定，请自行核对。重修按上课班级中的重修标记展示。无个人辅修方案时辅修页留空。通选细分和个人限选资格不在清单内。</p>
-    <p>选班后同课号课堂按培养方案和同专业年级开课名单归类，专业核心、专业选修中未归入主修的列作方案外候选。未选班时按清单分类。讲授与指导分开核对，不自动联选。</p>
+    <p>星期、节次和教学周同时重叠才算时间冲突。尚未公布的时段无法判定，请自行核对。重修按上课班级中的重修标记展示。无个人辅修方案时辅修页留空。个人限选资格请以正式系统为准。</p>
+    <p>选班后主修按同专业同年级开课名单展示，培养方案只补充专选。其他专业的核心和选修课列为方案外候选。点课程名查看考核方式和分组。未选班时按清单分类。讲授与指导分开核对，不自动联选。</p>
     <p>超级模拟中，方案外课程需手动查询。排队时名额可能被选完，也可能遇到卡顿、查询超时、点击无响应或回执丢失。没看到成功提示时，先刷新结果核对。演练记录可查看实际发生了什么。</p>
     <p>示例 5 门课会替换已选表，按班级预置只追加勾选的课堂。清空会结束倒计时并删除当前练习记录。无痕模式或禁用本地存储可能导致记录无法保留。</p>
   </div>
@@ -779,7 +783,7 @@ function setupRounds() {
   $('round-info').textContent=mathRound()?'仅练习高数改选。先退后选，名额可能被抢走。':
     spring?'批次时间仅供参考，随时可练习。特殊情况补退选由学院办理。':'';
   if (currentPlan && !mathRound()) $('round-info').textContent=
-    (currentPlan.verified?'已对照学院培养方案并匹配本年级开课名单。':'按同专业、同年级开课名单推断，未核对完整培养方案。')+'实际资格以教务系统为准。';
+    (currentPlan.verified?'按同专业同年级的开课名单展示，培养方案仅补充专选。':'按同专业、同年级开课名单推断，未核对完整培养方案。')+'实际资格以教务系统为准。';
   practiceConflicts.clear();
   if (state.scenario==='conflict') for (const label of labels) {
     const c=coursesInTab(label).find(x=>x.slots.length && baseSeats(x)>0 && !state.enrolled.includes(x.id));
@@ -793,6 +797,18 @@ $('round').onchange=()=>{
 };
 const practiceConflicts=new Set();
 const curriculum=embedded?.curriculum||{};
+const teaching=embedded?.teaching||{};
+function details(c) { return teaching[c.id]||{}; }
+const moduleMenu=$('module');
+for (const version of ['2024','2020']) {
+  const choices=new Set(courses.map(c=>details(c)[version]).filter(Boolean));
+  if (!choices.size) continue;
+  const group=element('optgroup');
+  group.label=version+' 版';
+  for (const name of choices) group.append(new Option(name,version+':'+name));
+  moduleMenu.append(group);
+}
+moduleMenu.disabled=moduleMenu.options.length===1;
 const special=curriculum.special||{};
 const groupKey=name=>name?.replace(/\d{2}班$/,'');
 const taught=new Map();
@@ -805,11 +821,17 @@ function planFor(name) {
   const key=groupKey(name);
   if (programs.has(key)) return programs.get(key);
   const listed=curriculum.plans?.[key];
-  const scheduled=new Set();
+  const audience=new Set(),scheduled=new Set(),majorCodes=new Set();
+  const major=key.slice(0,-2);
   for (const [group,rows] of classCourses) {
-    if (groupKey(group)===key) for (const c of rows) scheduled.add(c.code);
+    const cohort=groupKey(group);
+    if (cohort.slice(0,-2)!==major) continue;
+    for (const c of rows) {
+      majorCodes.add(c.code);
+      if (cohort===key) { audience.add(c); scheduled.add(c.code); }
+    }
   }
-  const plan={grade:gradeOf(name),scheduled,official:new Set(listed),verified:!!listed};
+  const plan={grade:gradeOf(name),audience,scheduled,majorCodes,official:new Set(listed),verified:!!listed};
   programs.set(key,plan);
   return plan;
 }
@@ -829,9 +851,17 @@ function courseTab(c,plan=currentPlan) {
   }
   if (c.tab===labels[1] || c.category==='创新创业') return labels[1];
   if (!plan) return c.tab;
-  if (plan.scheduled.has(c.code)) return labels[0];
-  const professional=c.category==='专业核心'||c.category==='专业选修';
-  if (professional) return plan.official.has(c.code)?labels[0]:labels[3];
+  if (plan.audience.has(c)) return labels[0];
+  if (c.noticeType==='体育课') {
+    if (c.openClass==='教学班' && ((plan.grade===26 && c.name==='体育理论Ⅱ') ||
+        (plan.grade===25 && c.name==='体育理论Ⅳ'))) return labels[0];
+    return null;
+  }
+  // 同号的非目标课堂不会因课程编码相同而自动进入主修或方案外。
+  if (plan.scheduled.has(c.code)) return null;
+  if (plan.official.has(c.code)) return c.category==='专业选修'?labels[0]:null;
+  if (plan.majorCodes.has(c.code)) return null;
+  if (c.category==='专业核心'||c.category==='专业选修') return labels[3];
   return null;
 }
 function component(c) {
@@ -875,6 +905,25 @@ function seedRemaining(c) {
   if (!competitive() || !base) return base;
   const demand=hash32('rush:'+c.id)%100;
   return demand<35 ? Math.min(base,1+demand%3) : 0;
+}
+function courseInfo(c) {
+  const m=details(c);
+  const lines=[[c.code,c.category,component(c),m.attribute?'属性：'+m.attribute:'',m.exam].filter(Boolean).join(' · ')];
+  if (m.sport) lines.push(m.sport);
+  for (const v of ['2024','2020']) if (m[v]) lines.push(v+' 版 · '+m[v]);
+  if (currentPlan && courseTab(c)===labels[0] && !currentPlan.audience.has(c) && c.category==='专业选修')
+    lines.push('培养方案内专业选修，本班开课名单未列出，请核实跨班资格。');
+  if (m.verified && m.attribute==='必修' && c.category==='专业选修')
+    lines.push('专业选修，汇总表和班级课表标为必修，请核对个人课表。');
+  if (component(c)) {
+    const pair=courses.filter(x=>x.code===c.code && component(x) && component(x)!==component(c) &&
+      classCourses.get(state.group)?.has(x) && classCourses.get(state.group)?.has(c));
+    if (pair.length===1) lines.push('本班对应'+component(pair[0])+'课堂：'+pair[0].id+'（需分别核对）');
+    else lines.push('请核对讲授和指导分组，不自动联选。');
+  }
+  if (c.openClass) lines.push('开课班级：'+c.openClass);
+  if (c.note) lines.push('备注：'+c.note);
+  return lines.join('\n');
 }
 function seatInfo(c,shown) {
   const limit=capacityOf(c);
@@ -977,6 +1026,10 @@ function coursesInTab(tabLabel) {
 
 function listFor(tab, q) {
   let items=coursesInTab(tab);
+  if (tab===labels[2] && q.get('module')) {
+    const [version,name]=q.get('module').split(':');
+    items=items.filter(c=>details(c)[version]===name);
+  }
   const kcxx = (q.get('kcxx') || '').trim().toLowerCase();
   const skls = (q.get('skls') || '').trim().toLowerCase();
   const skxq = q.get('skxq') ?? '';
@@ -992,6 +1045,7 @@ function listFor(tab, q) {
       (c) =>
         c.code.toLowerCase().includes(kcxx) ||
         c.name.toLowerCase().includes(kcxx) ||
+        details(c).sport?.includes(kcxx) ||
         c.id.toLowerCase().includes(kcxx) ||
         (matched ? matched.has(c) : (c.openClass || '').toLowerCase().includes(kcxx)),
     );
@@ -1049,8 +1103,13 @@ function drawCandidates() {
   const fragment = document.createDocumentFragment();
   for (const c of rows.slice((page-1)*size,page*size)) {
     const row = element('tr');
-    cell(row,c.id,'clamp'); cell(row,c.code,'clamp'); cell(row,c.name,'clamp'); cell(row,c.openClass,'clamp');
-    cell(row,[component(c),c.note].filter(Boolean).join(' · '),'clamp'); cell(row,c.credit); cell(row,c.teacher,'clamp');
+    const info=details(c);
+    cell(row,c.id,'clamp'); cell(row,c.code,'clamp');
+    const name=element('button',c.name,'course-name');
+    name.title=[c.name,info.exam,'查看课程详情'].filter(Boolean).join(' · ');
+    cell(row).append(name); cell(row,c.openClass,'clamp');
+    const extra=currentPlan && tab===labels[0] && c.category==='专业选修' && !currentPlan.audience.has(c);
+    cell(row,[component(c),info.sport,extra?'跨班待核':null,info.exam,c.note].filter(Boolean).join(' · '),'clamp'); cell(row,c.credit); cell(row,c.teacher,'clamp');
     cell(row,fmtSksj(c.slots).replaceAll('\n','；\n')||'待定','multiline'); cell(row,c.place||'待定','clamp'); cell(row,c.campus||'待定','clamp');
     const conflict = conflictName(c);
     cell(row,conflict ? '与“'+conflict+'”冲突' : '', 'conflict');
@@ -1058,11 +1117,13 @@ function drawCandidates() {
     const count=element('button',seats,seats?'seat-count':'seat-count full');
     count.title=seatInfo(c,seats);
     count.setAttribute('aria-label','模拟余量 '+seats+' 人，查看来源');
-    count.onclick=()=>{
-      $('seat-title').textContent=c.name+' · 模拟余量';
-      $('seat-detail').textContent=seatInfo(c,seats);
+    function openDetail(showCourse) {
+      $('seat-title').textContent=c.name+(showCourse?' · 课程详情':' · 模拟余量');
+      $('seat-detail').textContent=(showCourse?courseInfo(c)+'\n\n':'')+seatInfo(c,seats);
       $('seats').showModal();
-    };
+    }
+    count.onclick=()=>openDetail(false);
+    name.onclick=()=>openDetail(true);
     cell(row).append(count);
 
     if (state.enrolled.includes(c.id)) action(row,'退课','danger drop-link',() => drop(c));
@@ -1369,8 +1430,13 @@ function showClass() {
   list.scrollTop=0;
   const removed=replacedPresets();
   const picked=state.enrolled.filter(id=>!removed.includes(id)).map(findCourse);
-  const eligible=c=>c.slots.length && c.noticeType!=='体育课' &&
-    ['专业基础','专业核心','学类核心','通识必修'].includes(c.category) && !/英语|体育|心理健康/.test(c.name);
+  const eligible=c=>{
+    if (!c.slots.length || c.noticeType==='体育课' || /英语|体育|心理健康/.test(c.name)) return false;
+    const m=details(c);
+    if (m.attribute && m.attribute!=='必修') return false;
+    if (c.category==='专业选修') return m.verified && m.attribute==='必修';
+    return ['专业基础','专业核心','学类核心','通识必修'].includes(c.category);
+  };
   rows.sort((a,b)=>Number(eligible(b))-Number(eligible(a)));
   for (const c of rows) {
     const label=element('label'), box=element('input');
@@ -1382,7 +1448,8 @@ function showClass() {
     if (box.checked) picked.push(c);
     box.defaultChecked=box.checked;
     const info=element('span');
-    const kind=component(c)|| (c.noticeType==='正常'?c.category:c.noticeType);
+    const m=details(c);
+    const kind=[component(c)||c.category,m.sport,m.attribute==='必修'&&c.category==='专业选修'?'表列必修':m.attribute].filter(Boolean).join(' · ');
     info.append(element('strong',c.name),' · '+c.credit+' 学分 · '+kind+(box.disabled?'（已选）':''));
     info.append(element('small',[c.teacher,fmtSksj(c.slots)||'时间待定',c.id].filter(Boolean).join(' · ')));
     label.append(box,info); list.append(label);

@@ -528,3 +528,55 @@ test('按课号归属，跨班讲授和指导同属主修，换专业后转为�
   await expect(ids).toHaveText(['T0','T1','T2','T3']);
   await expect(page.locator('#grid .block.alt')).toHaveCount(1);
 });
+
+test('开课对象优先，预置参考必修属性，两版通选分类独立查询',async ({page})=>{
+  const rows=[
+    ['A','示例讲授','甲2401班','专业选修','正常'],
+    ['A','示例讲授','甲2401班','专业选修','指导'],
+    ['A','示例讲授','甲2402班','专业选修','正常'],
+    ['A','示例讲授','乙2401班','专业选修','正常'],
+    ['B','其他年级必修','甲2501班','专业核心','正常'],
+    ['C','跨班选修','乙2401班','专业选修','正常'],
+    ['D','外专业课','乙2401班','专业核心','正常'],
+    ['E','科学入门','教学班','通识选修','通选'],
+    ['F','美术入门','教学班','通识选修','通选'],
+    ['G','运动课','甲2401班','通识必修','体育课']
+  ].map(([code,name,openClass,category,noticeType],i)=>({
+    id:'S'+i,code,name,openClass,category,noticeType,credit:2,teacher:'教师',
+    tab:category==='通识选修'?'通识选修课':'主修选课',slots:[{day:1,period:i+1,weeks:[1]}]
+  }));
+  const attr={exam:'考试',attribute:'必修',verified:true};
+  const data={term:'2026-2027-2',courses:rows,curriculum:{plans:{'甲24':['A','B','C']}},
+    teaching:{S0:attr,S1:attr,S7:{2024:'自然',2020:'写作'},S8:{2024:'艺术',2020:'历史'},S9:{sport:'网球'}}};
+  await page.route('**/example',r=>r.fulfill({
+    contentType:'text/html; charset=utf-8',
+    body:readFileSync('index.html','utf8').replace('type="application/json">null','type="application/json">'+JSON.stringify(data))
+  }));
+  await page.goto('/example');
+  await page.locator('#choose-class').click();
+  await page.locator('#class-names').selectOption('甲2401班');
+  await expect(page.locator('#class-list input:checked')).toHaveCount(2);
+  await page.locator('#class-apply').click();
+  await page.locator('#enter').click();
+  const ids=page.locator('#candidates tr td:first-child');
+  await expect(ids).toHaveText(['S0','S1','S2','S5','S9']);
+  await expect(page.locator('#total')).toContainText('总学分 2');
+  await page.locator('#candidates .course-name').first().click();
+  await expect(page.locator('#seat-detail')).toContainText('考试');
+  await expect(page.locator('#seat-detail')).toContainText('对应指导课堂：S1');
+  await page.keyboard.press('Escape');
+  await page.locator('[name=kcxx]').fill('网球');
+  await page.locator('[name=kcxx]').press('Enter');
+  await expect(ids).toHaveText(['S9']);
+  await page.getByRole('tab',{name:'方案外选课'}).click();
+  await expect(ids).toHaveText(['S6']);
+  await page.getByRole('tab',{name:'通识选修课'}).click();
+  await page.locator('#module').selectOption('2024:自然');
+  await page.locator('#filters [type=submit]').click();
+  await expect(ids).toHaveText(['S7']);
+  await page.locator('#module').selectOption('2020:历史');
+  await page.locator('#filters [type=submit]').click();
+  await expect(ids).toHaveText(['S8']);
+  await page.locator('#filters [type=reset]').click();
+  await expect(ids).toHaveText(['S7','S8']);
+});
