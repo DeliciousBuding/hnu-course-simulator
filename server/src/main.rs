@@ -232,8 +232,12 @@ async fn student_data(State(state): State<AppState>, session: Option<Extension<S
     let mut notices: Vec<String> = Vec::new();
     let (table, class_table_status) = match hdjw::get_class_table(&hdjw, xn, xq).await {
         Ok(table) => (serde_json::to_value(table).unwrap_or_else(|_| serde_json::json!([])), "available".to_string()),
-        Err(_) => {
-            notices.push("当前课表暂不可用".to_string());
+        Err(error) => {
+            if is_webvpn_error(&error) {
+                notices.push("请连接湖南大学校园网或 WebVPN 后再同步".to_string());
+            } else {
+                notices.push("当前课表暂不可用".to_string());
+            }
             (serde_json::json!([]), "unavailable".to_string())
         }
     };
@@ -257,9 +261,13 @@ async fn student_data(State(state): State<AppState>, session: Option<Extension<S
                     grade_successes += 1;
                     grades.append(&mut semester_grades);
                 }
-                Err(_) => {
+                Err(error) => {
                     grade_failures += 1;
-                    notices.push("部分历史成绩暂不可用".to_string());
+                    if is_webvpn_error(&error) {
+                        notices.push("请连接湖南大学校园网或 WebVPN 后再同步".to_string());
+                    } else {
+                        notices.push("部分历史成绩暂不可用".to_string());
+                    }
                 }
             }
         }
@@ -316,6 +324,10 @@ fn add_earned_credits(mut plan: Option<serde_json::Value>, grades: &serde_json::
         category["earned"] = serde_json::json!((earned * 100.0).round() / 100.0);
     }
     plan
+}
+
+fn is_webvpn_error<E: std::error::Error>(error: &hnu_query::Error<E>) -> bool {
+    error.to_string().to_ascii_lowercase().contains("webvpn")
 }
 
 fn session_id(request: &Request) -> Result<&str, (StatusCode, Json<ApiError>)> {
