@@ -623,7 +623,6 @@ dependencies = [
 [[package]]
 name = "hnu_query"
 version = "5.2.4"
-source = "git+https://github.com/qnxg/hnu_query.git?tag=v5.2.4#10393e4829cd30d8d7e0013bb372cd206494e180"
 dependencies = [
  "aes",
  "base64 0.22.1",
@@ -648,7 +647,6 @@ dependencies = [
 [[package]]
 name = "hnu_query_macros"
 version = "0.0.1"
-source = "git+https://github.com/qnxg/hnu_query.git?tag=v5.2.4#10393e4829cd30d8d7e0013bb372cd206494e180"
 dependencies = [
  "proc-macro2",
  "quote",
