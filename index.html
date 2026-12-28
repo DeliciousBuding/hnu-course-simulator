@@ -738,6 +738,8 @@ function normalizeProfile(input) {
   })).filter(row => row.required > 0) : [];
   return {name:String(input.name || '湖大同学'), studentId:String(input.studentId || '已隐藏'), major:String(input.major || '未填写专业'),
     cohort:Number(input.cohort) || '', earnedCredits, requiredCredits, termCredits:Number(input.termCredits) || 0, termLimit, plan,
+    gradeStatus:['available','partial','unavailable'].includes(input.gradeStatus) ? input.gradeStatus : 'available',
+    classTableStatus:['available','unavailable'].includes(input.classTableStatus) ? input.classTableStatus : 'available',
     source:String(input.source || '本地档案')};
 }
 
@@ -751,15 +753,15 @@ function renderProfile() {
   guest.hidden = true; dashboard.hidden = false; $('account-status').textContent = '已登录';
   $('account-name').textContent = profile.name;
   $('account-account').textContent = [profile.studentId,profile.major,profile.cohort && `${profile.cohort}级`].filter(Boolean).join(' · ');
-  $('earned-credit').textContent = profile.earnedCredits.toFixed(1).replace('.0','');
+  $('earned-credit').textContent = profile.gradeStatus === 'available' ? profile.earnedCredits.toFixed(1).replace('.0','') : (profile.gradeStatus === 'partial' ? '部分' : '待同步');
   $('required-credit').textContent = profile.requiredCredits ? profile.requiredCredits.toFixed(1).replace('.0','') : '待匹配';
-  $('term-credit').textContent = (profile.termCredits + creditTotal()).toFixed(1).replace('.0','');
+  $('term-credit').textContent = profile.classTableStatus === 'available' ? (profile.termCredits + creditTotal()).toFixed(1).replace('.0','') : '待同步';
   $('term-limit').textContent = profile.termLimit.toFixed(1).replace('.0','');
   $('credit-progress').style.width = profile.requiredCredits ? Math.min(100,Math.max(0,profile.earnedCredits / profile.requiredCredits * 100)) + '%' : '0%';
   $('plan-list').replaceChildren();
   for (const row of profile.plan) {
     const li = element('li');
-    li.append(element('span',row.name),element('span',`${row.earned}/${row.required}`));
+    li.append(element('span',row.name),element('span',`${profile.gradeStatus === 'available' ? row.earned : '—'}/${row.required}`));
     $('plan-list').append(li);
   }
   if (!profile.plan.length) $('plan-list').append(element('li','暂无分类数据'));
@@ -819,7 +821,7 @@ function profileFromStudentData(data) {
   const termCredits=table.reduce((sum,row)=>sum + (Number(row.credit)||0),0);
   return {name:personal.name || '湖大同学',studentId:data.student_id || personal.stu_id || '已隐藏',major:planData.majorName || personal.major || '待补充专业',
     cohort:Number(personal.enter_year)||'',earnedCredits:Math.round(earned*100)/100,requiredCredits:Number(planData.requiredCredits)||0,termCredits:Math.round(termCredits*100)/100,
-    termLimit:26.5,plan:Array.isArray(planData.categories) ? planData.categories : [],source:planData.source ? '培养方案 '+planData.version : '教务系统'};
+    termLimit:26.5,plan:Array.isArray(planData.categories) ? planData.categories : [],gradeStatus:data.grades_status || 'available',classTableStatus:data.class_table_status || 'available',source:planData.source ? '培养方案 '+planData.version : '教务系统'};
 }
 
 async function loadStudentData() {

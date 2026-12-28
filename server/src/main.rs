@@ -73,6 +73,8 @@ struct StudentData {
     grades: serde_json::Value,
     class_table: serde_json::Value,
     plan: Option<serde_json::Value>,
+    grades_status: String,
+    class_table_status: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     notice: Option<String>,
 }
@@ -228,11 +230,11 @@ async fn student_data(State(state): State<AppState>, session: Option<Extension<S
         .await
         .map_err(|_| api_error(StatusCode::BAD_GATEWAY, "教务系统暂时无法连接，请稍后重试"))?;
     let mut notices: Vec<String> = Vec::new();
-    let table = match hdjw::get_class_table(&hdjw, xn, xq).await {
-        Ok(table) => serde_json::to_value(table).unwrap_or_else(|_| serde_json::json!([])),
+    let (table, class_table_status) = match hdjw::get_class_table(&hdjw, xn, xq).await {
+        Ok(table) => (serde_json::to_value(table).unwrap_or_else(|_| serde_json::json!([])), "available".to_string()),
         Err(_) => {
             notices.push("当前课表暂不可用".to_string());
-            serde_json::json!([])
+            (serde_json::json!([]), "unavailable".to_string())
         }
     };
     let (personal, notice) = match XgxtToken::acquire_by_cas_login(&cas).await {
@@ -245,12 +247,20 @@ async fn student_data(State(state): State<AppState>, session: Option<Extension<S
     if let Some(notice) = notice { notices.push(notice); }
     let first_year = personal.get("enter_year").and_then(serde_json::Value::as_u64).unwrap_or(xn as u64) as u16;
     let mut grades = Vec::new();
+    let mut grade_successes = 0_u16;
+    let mut grade_failures = 0_u16;
     for year in first_year..=xn {
         for semester in 1_u8..=2_u8 {
             if year == xn && semester > xq { continue; }
             match hdjw::get_grade(&hdjw, year, semester).await {
-                Ok(mut semester_grades) => grades.append(&mut semester_grades),
-                Err(_) => notices.push("部分历史成绩暂不可用".to_string()),
+                Ok(mut semester_grades) => {
+                    grade_successes += 1;
+                    grades.append(&mut semester_grades);
+                }
+                Err(_) => {
+                    grade_failures += 1;
+                    notices.push("部分历史成绩暂不可用".to_string());
+                }
             }
         }
     }
@@ -259,7 +269,8 @@ async fn student_data(State(state): State<AppState>, session: Option<Extension<S
     let grades = serde_json::to_value(grades).unwrap_or_else(|_| serde_json::json!([]));
     let plan = add_earned_credits(find_plan(major, class_name), &grades);
     let notice = if notices.is_empty() { None } else { Some(notices.into_iter().collect::<std::collections::BTreeSet<_>>().into_iter().collect::<Vec<_>>().join("；")) };
-    Ok(Json(StudentData { student_id, personal_info: personal, grades, class_table: table, plan, notice }))
+    let grades_status = if grade_failures == 0 { "available" } else if grade_successes > 0 { "partial" } else { "unavailable" };
+    Ok(Json(StudentData { student_id, personal_info: personal, grades, class_table: table, plan, grades_status: grades_status.to_string(), class_table_status, notice }))
 }
 
 fn fallback_personal_info(student_id: &str) -> serde_json::Value {
