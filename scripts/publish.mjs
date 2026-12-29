@@ -49,7 +49,7 @@ try {
       console.log(run.url, run.conclusion);
       const {artifacts}=JSON.parse(gh('api','repos/{owner}/{repo}/actions/runs/'+run.databaseId+'/artifacts'));
       for (const artifact of artifacts) {
-        if (artifact.name==='github-pages') gh('api','-X','DELETE','repos/{owner}/{repo}/actions/artifacts/'+artifact.id);
+        if (['github-pages','offline-release'].includes(artifact.name)) gh('api','-X','DELETE','repos/{owner}/{repo}/actions/artifacts/'+artifact.id);
       }
       if (run.conclusion !== 'success') throw Error('Publication failed');
       break;

@@ -10,7 +10,7 @@
 
 ## 本地验证
 
-使用 Node.js 24 和 pnpm。开发时运行 `pnpm dev` 加载合成示例。
+使用 `.node-version` 指定的 Node.js 26 LTS 和 `package.json` 中固定的 pnpm 12。Windows、macOS 和 Linux 均在仓库根目录运行下列命令，无需系统级 Rust 或本地账号服务。开发时运行 `pnpm dev` 加载合成示例。
 
 ```sh
 pnpm install --frozen-lockfile
@@ -23,7 +23,7 @@ pnpm run test:e2e
 
 `pnpm build` 同时生成 `dist/site/` 网页和 `dist/release/` 离线包。两者共用源码和课程规则，维护者发布见[发布说明](docs/publishing.md)。
 
-修改 Excel 导入器时额外运行以下命令。
+修改 Excel 导入器时使用 Python 3.15 的独立虚拟环境。`xlrd` 读取 .xls，`openpyxl` 读取 .xlsx。
 
 ```sh
 python -m pip install -r requirements.txt
@@ -32,9 +32,13 @@ python -B -m unittest discover -s tests -p "test_*.py"
 
 ## 提交 Pull Request
 
-1. Fork 仓库，从最新的 `main` 新建分支。一次解决一个问题，直接提 PR 即可。
+1. 从最新的 `main` 新建分支，外部贡献请先 Fork。相关改动集中在一个 PR，用 `fix:`、`feat:`、`ci:` 等简短标题说明用途。维护者也走 PR，确认 test 通过、讨论解决后优先 squash 合并。
 2. 共用 HTML 骨架和 `src/` 源码。课程分类、选课判定、时间和导入规则在 `src/domain/`，交互入口在 `src/app.ts`，React 表格组件在 `src/ui/`。修复问题时用合成数据验证修复前后的行为。
 3. 界面改动请看桌面和手机宽度，确认主要操作仍然可用。只在 PR 中提供已脱敏的截图。
 4. 提交前检查 `git diff --cached`，确认不含真实清单、个人记录、凭据和构建产物。按模板说明变化、验证结果和未测项目。
+
+练习流程须能在没有账户、第三方服务或统计接口时使用。外部数据接入、个人学业规划与 MCP 集成由独立工具处理，如需互通请先讨论导入导出格式。
+
+工作流由 actionlint 检查。升级 Action 时核对上游版本和完整提交 SHA，同步更新版本注释。变更构建或浏览器依赖后，手动运行 Browser smoke，注明各平台结果。
 
 提交的代码和文档沿用仓库的 [MIT 许可证](LICENSE)。第三方素材请注明来源和许可。
