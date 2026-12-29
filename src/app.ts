@@ -1,5 +1,7 @@
+import { semesterPolicy } from './domain/semester'
+import { seatModel } from './domain/seats'
 import { validSlots } from './domain/validation.mjs'
-import { createCatalog,gradeOf,isMath,type Plan } from './domain/catalog'
+import { createCatalog,isMath,type Plan } from './domain/catalog'
 import { totalCredits,decideSelection,simulate } from './domain/selection'
 import { $ } from './dom'
 import type { initUsage } from './telemetry'
@@ -32,12 +34,11 @@ const title = term.slice(0,9) + '学年' + ({1:'秋季',2:'春季',3:'夏季'}[t
 const courses = embedded?.courses || demoCatalog();
 const byId = new Map(courses.map(c => [c.id,c]));
 const storageKey = 'hnu-simulator:v2:' + term + (embedded ? '' : ':demo');
-$('limit-note').hidden=term!=='2026-2027-2';
+const {spring,roundsFor,defaultLimit,firstRound}=semesterPolicy(term);
+$('limit-note').hidden=!spring;
 const capacity = embedded?.capacity || {reference:{},estimated:{}};
 const seatVersion = hash32('seats-v2:'+JSON.stringify(capacity));
-const spring=term==='2026-2027-2';
-const defaultLimit=(group?:string)=>spring && gradeOf(group)===26?27.5:26.75;
-const defaults = ():Practice => ({ customLimit:false, enrolled:[], extras:[], remaining:{}, seatVersion, scenario:'normal', maxCredits:26.75, countdownEndsAt:0, records:[] });
+const defaults = ():Practice => ({ customLimit:false, enrolled:[], extras:[], remaining:{}, seatVersion, scenario:'normal', maxCredits:defaultLimit(), countdownEndsAt:0, records:[] });
 let state = defaults();
 let migrationNote='';
 let migrating=false;
@@ -50,7 +51,7 @@ try {
     state = {...state,...saved,seatVersion};
     if (saved.customLimit==null) state.customLimit=![26.5,26.75,defaultLimit(saved.group)].includes(state.maxCredits);
     if (saved.seatVersion!==seatVersion) state.remaining={};
-    if (saved.seatVersion==null && saved.maxCredits===26.5 && term==='2026-2027-2') state.maxCredits=26.75;
+    if (saved.seatVersion==null && saved.maxCredits===26.5 && spring) state.maxCredits=defaultLimit();
   }
 } catch {
   usage.metric('migrationFailed');
@@ -134,25 +135,14 @@ function element<K extends keyof HTMLElementTagNameMap>(tag:K, text?:unknown, cl
 const {classCourses,classNames,classKey,details,planFor,classify,component,componentNote,special}=createCatalog(courses,embedded)
 let currentPlan:Plan|null=null
 const courseTab=(c:Course,plan=currentPlan)=>classify(c,plan)
-const rounds:[string,string,string,number[]?][]=[
-  ['free','自由练习','全天开放'],
-  ['1','第一批 · 2022 级五年制、2023 级等','12月27日', [22,23]],
-  ['2','第二批 · 2024 级','12月28日',[24]],
-  ['3','第三批 · 2025 级','12月29日',[25]],
-  ['4','第四批 · 2026 级','12月30日',[26]],
-  ['5a','第五批 · 2026 级','12月31日 12:30–14:30',[26]],
-  ['5b','第五批 · 非 2026 级','12月31日 18:00–20:00',[22,23,24,25]],
-  ['math','高等数学改选 · 2026 级','2027年3月5日 12:30–17:30',[26]]
-];
 function mathRound() { return spring && state.round==='math'; }
 function setupRounds() {
   currentPlan=planFor(state.group);
   tabCourses.clear();
-  const grade=gradeOf(state.group);
+  const rounds=roundsFor(state.group);
   const select=$('round');
   select.replaceChildren();
-  for (const [id,name,,grades] of rounds) {
-    if (grades && (!spring || (grade && !grades.includes(grade)))) continue;
+  for (const [id,name] of rounds) {
     select.add(new Option(name,id));
   }
   select.value=state.round||'free';
@@ -164,7 +154,7 @@ function setupRounds() {
   $('choose-class').textContent=state.group||'选择班级';
   const [id,name,time]=rounds.find(r=>r[0]===state.round)!;
   $('batch-title').textContent=id==='free'?title:name;
-  $('round-time').textContent=/^[1-4]$/.test(id)?time+'\n12:30–14:30、18:00–19:00':time;
+  $('round-time').textContent=time;
   $('round-info').textContent=mathRound()?
     '本轮限高等数学改选，需先退掉已选的高等数学课堂。'+(competitive()?'退选后名额可能被其他同学选走。':''):
     id!=='free'?'练习全天开放。':'';
@@ -190,24 +180,11 @@ for (const version of ['2024','2020'] as const) {
   moduleMenu.append(group);
 }
 moduleMenu.disabled=moduleMenu.options.length===1;
-function capacityOf(c:Course) {
-  return capacity.reference[c.id] ?? capacity.estimated[c.id];
-}
-function baseSeats(c:Course) {
-  const limit = capacityOf(c);
-  // 估算容量不能证明已满，缺少参考容量时至少留一个练习名额。
-  if (limit != null) return Math.max(capacity.reference[c.id]!=null?0:1,limit-(c.enrolled??0));
-  const h = hash32(c.id) % 100;
-  return h < 34 ? (h % 3) + 1 : (h % 35) + 4;
-}
+const {capacityOf,baseSeats,initial}=seatModel(capacity);
 function competitive() {
   return state.scenario==='rush' || state.scenario==='super';
 }
-function seedRemaining(c:Course) {
-  const base=baseSeats(c);
-  if (!competitive() || !base) return base;
-  return Math.min(base,1+hash32('rush:'+c.id)%3);
-}
+const seedRemaining=(c:Course)=>initial(c,competitive());
 function courseInfo(c:Course) {
   const m=details(c);
   const lines=[[c.code,c.category,component(c),m.attribute?'属性：'+m.attribute:'',m.exam].filter(Boolean).join(' · ')];
@@ -722,8 +699,7 @@ $('class-apply').onclick=()=>{
 function setGroup(group:string) {
   const changed=state.group!==group;
   state.group=group;
-  const grade=gradeOf(group);
-  if (changed) state.round=spring && grade ? rounds.find(r=>r[3]?.includes(grade))?.[0] : 'free';
+  if (changed) state.round=firstRound(group);
   if (!state.customLimit) state.maxCredits=defaultLimit(group);
   setupRounds(); stats();
   if (!$('workspace').hidden) {

@@ -19,8 +19,8 @@ export function decideSelection(course:Course,state:Practice,selected:Course[],m
     return {error:'超过当前学分上限（'+state.maxCredits+' 学分）。',counter:'creditCap'}
   return {error:'',counter:'successes'}
 }
-export function simulate(scenario:string) {
+export function simulate(scenario:string,random=Math.random) {
   if (scenario!=='super') return scenario;
-  const r = Math.random();
+  const r = random();
   return r<.15?'silent':r<.32?'reject':r<.46?'lost':r<.6?'receipt':r<.76?'contested':r<.85?'slow':r<.93?'late-grid':'normal';
 }
