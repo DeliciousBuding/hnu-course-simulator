@@ -8,7 +8,18 @@
 
 反馈前可以[搜索已有 Issue](https://github.com/DeliciousBuding/hnu-course-simulator/issues)。请遵守[社区约定](CODE_OF_CONDUCT.md)。涉及隐私或安全的材料请按[安全说明](SECURITY.md)私下报告。
 
+## 提交方式
+
+外部贡献请先 Fork，从最新的 `main` 新建分支并提交 PR。维护者按风险选择提交方式。
+
+- **直接提交**。文档、纯版本号、局部界面修正、影响明确且易回退的小修和常规依赖补丁，本地验证后可直接快进推送到 `main`。推送后确认主线 Check 通过。
+- **提交 PR**。新功能、跨模块重构、依赖大版本升级，以及涉及数据格式、存档兼容、隐私或发布权限的改动，即使只有一行也走 PR。相关改动集中在一个 PR，确认 `test` 通过、讨论解决后优先 squash 合并。
+
+用 `fix:`、`feat:`、`docs:` 等简短前缀说明用途。提交前检查 `git diff --cached`，排除真实清单、个人记录、凭据和构建产物。两种方式都遵守[发布检查](docs/publishing.md)。
+
 ## 本地验证
+
+纯文档改动核对事实和链接，运行 `git diff --check` 和 `pnpm run check:public` 即可。其余改动执行下列检查。
 
 使用 `.node-version` 指定的 Node.js 26 LTS 和 `package.json` 中固定的 pnpm 12。Windows、macOS 和 Linux 均在仓库根目录运行下列命令，无需系统级 Rust 或本地账号服务。开发时运行 `pnpm dev` 加载合成示例。
 
@@ -30,12 +41,11 @@ python -m pip install -r requirements.txt
 python -B -m unittest discover -s tests -p "test_*.py"
 ```
 
-## 提交 Pull Request
+## 开发与评审
 
-1. 从最新的 `main` 新建分支，外部贡献请先 Fork。相关改动集中在一个 PR，用 `fix:`、`feat:`、`ci:` 等简短标题说明用途。维护者也走 PR，确认 test 通过、讨论解决后优先 squash 合并。
-2. 共用 HTML 骨架和 `src/` 源码。课程分类、选课判定、时间和导入规则在 `src/domain/`，交互入口在 `src/app.ts`，React 表格组件在 `src/ui/`。修复问题时用合成数据验证修复前后的行为。
-3. 界面改动请看桌面和手机宽度，确认主要操作仍然可用。只在 PR 中提供已脱敏的截图。
-4. 提交前检查 `git diff --cached`，确认不含真实清单、个人记录、凭据和构建产物。按模板说明变化、验证结果和未测项目。
+- 提交 PR 时按模板说明变化、验证结果和未测项目。
+- 共用 HTML 骨架和 `src/` 源码。课程分类、选课判定、时间和导入规则在 `src/domain/`，交互入口在 `src/app.ts`，React 表格组件在 `src/ui/`。修复问题时用合成数据验证修复前后的行为。
+- 界面改动请看桌面和手机宽度，确认主要操作仍然可用。只在 PR 中提供已脱敏的截图。
 
 练习流程须能在没有账户、第三方服务或统计接口时使用。外部数据接入、个人学业规划与 MCP 集成由独立工具处理，如需互通请先讨论导入导出格式。
 
