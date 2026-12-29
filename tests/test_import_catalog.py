@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import unittest
 import tempfile
 from openpyxl import Workbook
@@ -38,6 +39,24 @@ class ImportCalendar(unittest.TestCase):
         self.assertEqual(slots, [
             {"day": 3, "period": p, "weeks": [2, 4, 6]} for p in [9, 10, 11]
         ])
+
+    def test_import_catalog_emits_only_used_fields(self):
+        with tempfile.TemporaryDirectory() as root:
+            src, out = Path(root) / "raw.xlsx", Path(root) / "out.json"
+            book = Workbook()
+            ws = book.active
+            ws.append(["2026-2027-2 学期课程清单"])
+            ws.append(["通知单号", "课程编码", "课程名称", "通知单类别", "课程分类", "授课教师", "开课班级", "开课院系", "学分", "上课人数", "讲课学时", "指导学时", "开课时间地点", "备注"])
+            ws.append(["N1", "C1", "示例课", "正常", "专业核心", "教师甲", "计科2401班", "计科院", 3, 40, 48, 0, "研D204 周二第0102节第(1-16)周", ""])
+            book.save(src)
+            book.close()
+            stats = catalog.import_catalog(src, out, "2026-2027-2")
+            self.assertEqual(stats["count"], 1)
+            payload = json.loads(out.read_text(encoding="utf-8"))
+            self.assertEqual(set(payload.keys()), {"term", "courses"})
+            self.assertNotIn("dept", payload["courses"][0])
+            self.assertNotIn("cfbs", payload["courses"][0])
+            self.assertEqual(payload["courses"][0]["campus"], "南校区")
 
 
 class CapacitySnapshot(unittest.TestCase):

@@ -1,6 +1,5 @@
 import { semesterPolicy } from './domain/semester'
 import { seatModel } from './domain/seats'
-import { validSlots } from './domain/validation.mjs'
 import { createCatalog,isMath,type Plan } from './domain/catalog'
 import { totalCredits,decideSelection,simulate } from './domain/selection'
 import { $ } from './dom'
@@ -8,7 +7,7 @@ import type { initUsage } from './telemetry'
 import { labels, hash32, type Catalog, type Course, type Practice } from './domain/model'
 import { demoCatalog } from './domain/demo'
 import { slotsOverlap, fmtSksj, DAY_CN } from './domain/time'
-import { parseTime, importRows } from './domain/import'
+import { importRows, resolveImported } from './domain/import'
 import { signatures, loadPractice } from './storage'
 import { createViews } from './ui/views'
 
@@ -39,6 +38,14 @@ $('limit-note').hidden=!spring;
 const capacity = embedded?.capacity || {reference:{},estimated:{}};
 const seatVersion = hash32('seats-v2:'+JSON.stringify(capacity));
 const defaults = ():Practice => ({ customLimit:false, enrolled:[], extras:[], remaining:{}, seatVersion, scenario:'normal', maxCredits:defaultLimit(), countdownEndsAt:0, records:[] });
+function findCourse(id:string) { return byId.get(id) || state.extras.find(c => c.id === id)!; }
+function applySaved(saved:Practice) {
+  state = {...defaults(),...saved,seatVersion};
+  if (saved.customLimit==null) state.customLimit=![26.5,26.75,defaultLimit(saved.group)].includes(state.maxCredits);
+  if (saved.seatVersion!==seatVersion) state.remaining={};
+  if (saved.seatVersion==null && saved.maxCredits===26.5 && spring) state.maxCredits=defaultLimit();
+  state.enrolled = state.enrolled.filter(id => findCourse(id));
+}
 let state = defaults();
 let migrationNote='';
 let migrating=false;
@@ -47,18 +54,11 @@ try {
   migrationNote=notice||'';
   if(notice) usage.metric('reviewNeeded');
   migrating=!!saved&&!localStorage.getItem(storageKey);
-  if (saved && Array.isArray(saved.enrolled) && Array.isArray(saved.extras)) {
-    state = {...state,...saved,seatVersion};
-    if (saved.customLimit==null) state.customLimit=![26.5,26.75,defaultLimit(saved.group)].includes(state.maxCredits);
-    if (saved.seatVersion!==seatVersion) state.remaining={};
-    if (saved.seatVersion==null && saved.maxCredits===26.5 && spring) state.maxCredits=defaultLimit();
-  }
+  if (saved && Array.isArray(saved.enrolled) && Array.isArray(saved.extras)) applySaved(saved);
 } catch {
   usage.metric('migrationFailed');
   migrationNote='练习记录读取失败，请检查浏览器存储设置。';
 }
-function findCourse(id:string) { return byId.get(id) || state.extras.find(c => c.id === id)!; }
-state.enrolled = state.enrolled.filter(id => findCourse(id));
 const ownerKey=storageKey+':active';
 let owner='',expired=false,lastAction=0;
 function expire(reason:string) {
@@ -299,9 +299,6 @@ function listFor(tab:string, q:URLSearchParams) {
   }
   return items;
 }
-
-
-
 
 let tab = labels[0], page = 1, query:URLSearchParams|null = new URLSearchParams();
 let inFlight:{id?:string;syncing?:boolean}|null = null, unconfirmed:Practice|null = null;
@@ -768,28 +765,6 @@ function rushTick() {
   save();
 }
 
-
-function resolveImported(input:Omit<Partial<Course>,'credit'> & {credit?:number|string;time?:string}):Course {
-  if (!input || [input.id,input.code,input.name].some(v=>v!=null && typeof v!=='string')) throw Error('课程标识或名称无效');
-  if (input.slots!==undefined && !validSlots(input.slots)) throw Error('星期、节次或周次无效');
-  const id=String(input.id||'').trim();
-  if (id && byId.has(id)) return byId.get(id)!;
-  if (id && state.enrolled.includes(id)) return findCourse(id);
-  const code=String(input.code||'').trim();
-  const name=String(input.name||'').trim();
-  if (code && !id && !input.time && !input.slots) {
-    const matches=courses.filter(c=>c.code===code && (!name || c.name===name));
-    if (matches.length===1) return matches[0];
-    if (matches.length>1) throw Error('同一课号有多个课堂，请补充通知单号或上课时间。');
-  }
-  if (!name || !code || (typeof input.credit!=='number' && !(typeof input.credit==='string' && input.credit.trim())) || !Number.isFinite(+input.credit) || +input.credit<0) {
-    throw Error('未匹配到课堂，请提供有效通知单号或补全课程编码、课程名称和学分');
-  }
-  const slots=input.slots ?? parseTime(String(input.time||''));
-  return {id:id || 'import-'+code+'-'+hash32(JSON.stringify(slots)),code,name,credit:+input.credit,slots,
-    teacher:String(input.teacher||''),campus:String(input.campus||''),place:String(input.place||''),tab:'已导入'};
-}
-
 let plan:Course[]=[];
 function invalidatePreview() {
   plan=[]; $('preview').textContent=''; $('preview').className=''; $('apply').disabled=true;
@@ -804,7 +779,7 @@ function inspectImport() {
     const notes=[];
     for (const [idx,row] of rows.entries()) {
       let c;
-      try { c=resolveImported(row); }
+      try { c=resolveImported(row,courses,byId,id=>state.enrolled.includes(id)?findCourse(id):undefined); }
       catch (e) { throw Error('第 '+(idx+1)+' 条：'+(e instanceof Error?e.message:String(e))); }
       if (ids.has(c.id)) continue;
       const other=combined.find(x=>slotsOverlap(x.slots,c.slots));
@@ -825,7 +800,7 @@ $('fill-example').onclick=()=>{
   $('import-text').value='课程编码,课程名称,学分,上课时间\nMY101,已有课程,2,1-16周 星期一 1-2';
   inspectImport();
 };
-$('import-file').onchange=async e=>{
+$('import-file').onchange=async()=>{
   const file=$('import-file').files?.[0];
   if (!file) return;
   invalidatePreview();
@@ -856,7 +831,6 @@ function exportSelected() {
   link.download='hnu-已选课程-'+term+'.json'; link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 }
-
 
 function refresh() {
   if (inFlight?.syncing) return;
@@ -896,8 +870,7 @@ async function enter() {
     try {
       const latest=loadPractice(localStorage,storageKey,courses,byId).saved;
       if (latest?.scenario==='super') {
-        state={...defaults(),...latest,seatVersion};
-        if (latest.seatVersion!==seatVersion) state.remaining={};
+        applySaved(latest);
         setupRounds();
       }
     } catch {}
@@ -1095,7 +1068,7 @@ function goToPage(number:number) {
 $('prev').onclick=()=>goToPage(page-1);
 $('next').onclick=()=>goToPage(page+1);
 $('size').onchange=()=>goToPage(1);
-$('pageNumber').onchange=e=>goToPage(Math.trunc(+$('pageNumber').value)||1);
+$('pageNumber').onchange=()=>goToPage(Math.trunc(+$('pageNumber').value)||1);
 const {renderModes,renderRows,renderSelected,drawSchedule,setQueued}=createViews({
   onDetail:()=>usage.metric('courseDetail'),onError:usage.react,details,component,componentNote,seatInfo,courseInfo,remainOf,conflictName,drop,enroll,
   extra:c=>!!currentPlan && tab===labels[0] && c.category==='专业选修' && !currentPlan.audience.has(c),

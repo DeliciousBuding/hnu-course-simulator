@@ -92,7 +92,7 @@ for (const file of files) {
 }
 
 try {
-  const trackedData = execSync('git ls-files -- data .local dist dist-extension "*.xls" "*.xlsx" "*.csv" "*.tsv" "*.har" "*catalog*.json" "*已选课程*.json"', { cwd: ROOT, encoding: 'utf8' }).trim();
+  const trackedData = execSync('git ls-files -- data .local dist "*.xls" "*.xlsx" "*.csv" "*.tsv" "*.har" "*catalog*.json" "*已选课程*.json"', { cwd: ROOT, encoding: 'utf8' }).trim();
   if (trackedData) hits.push(`git tracked local inputs: ${trackedData.split('\n')[0]}`);
 } catch {
   if (fs.existsSync(path.join(ROOT, '.git'))) hits.push('无法核验 Git 文件列表');

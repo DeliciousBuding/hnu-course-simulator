@@ -1,3 +1,8 @@
+import { hash32, type Course } from './model'
+import { validSlots } from './validation.mjs'
+
+export type ImportInput = Omit<Partial<Course>, 'credit'> & { credit?: number | string; time?: string }
+
 function parseTable(text:string) {
   const separator = text.split('\n')[0].includes('\t') ? '\t' : ',';
   const rows = [];
@@ -74,4 +79,31 @@ export function importRows(raw:string,term:string) {
     if (row.length>header.length) throw Error('第 '+(index+1)+' 条列数超出表头，请用双引号包住含逗号的内容。');
     return Object.fromEntries(header.map((key,i)=>[key,row[i]||'']));
   });
+}
+
+export function resolveImported(
+  input:ImportInput,
+  courses:Course[],
+  byId:Map<string,Course>,
+  findEnrolled:(id:string)=>Course|undefined
+):Course {
+  if (!input || [input.id,input.code,input.name].some(v=>v!=null && typeof v!=='string')) throw Error('课程标识或名称无效');
+  if (input.slots!==undefined && !validSlots(input.slots)) throw Error('星期、节次或周次无效');
+  const id=String(input.id||'').trim();
+  if (id && byId.has(id)) return byId.get(id)!;
+  const existing=id ? findEnrolled(id) : undefined;
+  if (existing) return existing;
+  const code=String(input.code||'').trim();
+  const name=String(input.name||'').trim();
+  if (code && !id && !input.time && !input.slots) {
+    const matches=courses.filter(c=>c.code===code && (!name || c.name===name));
+    if (matches.length===1) return matches[0];
+    if (matches.length>1) throw Error('同一课号有多个课堂，请补充通知单号或上课时间。');
+  }
+  if (!name || !code || (typeof input.credit!=='number' && !(typeof input.credit==='string' && input.credit.trim())) || !Number.isFinite(+input.credit) || +input.credit<0) {
+    throw Error('未匹配到课堂，请提供有效通知单号或补全课程编码、课程名称和学分');
+  }
+  const slots=input.slots ?? parseTime(String(input.time||''));
+  return {id:id || 'import-'+code+'-'+hash32(JSON.stringify(slots)),code,name,credit:+input.credit,slots,
+    teacher:String(input.teacher||''),campus:String(input.campus||''),place:String(input.place||''),tab:'已导入'};
 }
