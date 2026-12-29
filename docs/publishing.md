@@ -21,20 +21,29 @@ node scripts/build.mjs --catalog data/classified.json
 
 可选参数 `--capacity` 指向按栏目分类的汇总表。只用教学班号匹配容量，核对课程编号与已选人数，多时段重复行不重复计数。容量冲突、人数不符或学期不符时停止导入。没有容量时，按课程分类和通知单类别分组，至少有 10 个不同教学班才用容量中位数，样本不足时生成模拟余量。省略汇总表时全部使用模拟生成。
 
-构建前运行 `pnpm install --frozen-lockfile`、`pnpm run check`、`pnpm run test:e2e`。示例写入 `dist/`。指定清单后，`.local/site/` 包含 Pages 入口、脚本、样式、独立的课程 JSON。`.local/` 另有离线 HTML 和 SHA256SUMS.txt。用本地 HTTP 预览和断网双击分别验证选班、学分、选退课、导入和周课表。发布前核对清单与授权范围。
+## 一次构建，两份产物
+
+使用 Node.js 24，先运行 `pnpm install --frozen-lockfile`、`pnpm run check` 和 `pnpm run test:e2e`。示例构建写入 `dist/`。指定课程清单后，Vite 在一次编译中生成两份产物，保存在 Git 忽略的 `.local/` 下。
+
+- `site/` 包含 Pages 入口、脚本、样式和带内容哈希的课程 JSON。
+- `release/` 包含内嵌相同代码、样式和课程数据的 HTML，以及对应的 `SHA256SUMS.txt`。文件使用英文名，避免 GitHub 重写附件名。
+- `build.sha256` 覆盖两份产物。`maps/` 只用于本地异常定位，不发布。
+
+使用本地 HTTP 预览和断网双击分别验证选班、学分、选退课、导入和周课表。发布前核对清单与授权范围。
 
 ## 发布稳定版与 GitHub Pages
 
-仅从与远程 main 一致的干净工作区发布。使用具备管理 github-pages 环境权限的 GitHub CLI 账号。两个流程串行执行，共用临时环境密钥。
+版本号只维护在 `package.json`。新稳定版修改版本号并与代码一同提交。确认工作区干净、远端 main 与本地一致、检查通过。使用可管理 github-pages 环境的 GitHub CLI 账号运行一次：
 
 ```sh
-node scripts/publish-pages.mjs data/classified.json --release
-node scripts/publish-pages.mjs data/classified.json
+pnpm run release data/classified.json
 ```
 
-本地 HTML 保留中文名。Release 使用 `hnu-course-simulator-<学期>.html`，校验文件以此名称为准，避免 GitHub 重写附件名。稳定版使用 package.json 的 version 新建 v 版本标签，不覆盖既有发布。先验证 Release 的离线 HTML 和校验文件，再发布引用它的网页。日常仅更新 Pages 时保留最近稳定版号和对应学期。更换学期时先发布新的稳定版。保留学期标签作为历史快照。
+命令在本地构建校验基线，仅上传一次压缩清单。发布工作流在同一提交上编译一次，核对产物清单及所有文件。缺少对应版本时创建 Release，已存在时校验并复用。工作流从公开下载地址取回附件，校验通过才部署 Pages。发布中断可用同一命令重试。相同版本的附件与当前构建不一致时停止，禁止覆盖旧版本。
 
-工作流通过临时密钥读取压缩清单，校验构建清单的摘要和每个产物。结束后确认无 PAGES_CATALOG_ 残留、清理部署中间产物，逐个下载线上资源核对 site.sha256。任何原始 JSON、Excel、个人课表、源映射都不得附在 Release 或提交 Git。发布版 JSON 仅通过 Pages 的内容哈希地址提供。普通 push 只运行检查。
+日常只更新网页，使用 `pnpm run release data/classified.json --pages-only`。该选项要求当前版本已经存在同学期的可下载附件。切换学期需先更新版本号并发布稳定版。普通 push 只运行检查。
+
+命令会清理本次上传的临时密钥和 Pages 部署中间产物，按 `build.sha256` 校验线上资源。如中断，先检查 github-pages 环境中的 `PAGES_CATALOG_` 密钥和对应运行状态。不要把原始清单、Excel、个人课表或源映射附在 Release 或提交 Git。
 
 入口由 Pages 的 HTTP 缓存控制。JS、CSS、JSON 随内容更换 URL，课程清单按该地址优先使用浏览器缓存。课程清单每次请求限时 8 秒，首次失败自动绕过 HTTP 缓存重试一次。两次均失败后可手动重载，不回退到示例课表。存档按学期独立，第一次打开自动匹配旧版课程摘要键。多个无法确定的旧档不会自动合并。离线文件无法直接读取网页站点的存储，请使用导出导入。
 

@@ -3,7 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 
-const offline = pathToFileURL(resolve('dist/hnu-选课模拟器-2026-2027-2.html')).href;
+const offline = pathToFileURL(resolve('dist/release/hnu-course-simulator-2026-2027-2.html')).href;
 test.beforeEach(async ({page})=>{
   await page.context().setOffline(true);
   page.on('pageerror', err=>{throw err;});

@@ -27,11 +27,11 @@ const js=scripts[0].code
 const buildId=sha(js).slice(0,8)
 const html=assets.get('index.html')
 const term=data?.term||html.match(/name="demo-term" content="([^"]+)"/)[1]
-const file='hnu-选课模拟器-'+term+'.html'
 // GitHub normalizes non-ASCII release asset names during upload.
-const releaseFile='hnu-course-simulator-'+term+'.html'
+const file='hnu-course-simulator-'+term+'.html'
 const version=JSON.parse(readFileSync('package.json')).version
-const link=data?'https://github.com/DeliciousBuding/hnu-course-simulator/releases/download/v'+version+'/'+releaseFile:'./'+file
+if(!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Invalid release version')
+const link=data?'https://github.com/DeliciousBuding/hnu-course-simulator/releases/download/v'+version+'/'+file:'./'+file
 const json=JSON.stringify(data)
 const marker='<script id="catalog" type="application/json">null</script>'
 if(!html.includes(marker)) throw Error('缺少清单入口')
@@ -45,8 +45,11 @@ const offline=html.replace(/<script type="module"[^>]* src="[^"]+"><\/script>/,(
   .replace(marker,()=>marker.replace('null',()=>json.replaceAll('<','\\u003c')))
   .replace(/connect-src [^;]+;/,"connect-src 'none';")
 if(/<script[^>]+ src=|<link rel="stylesheet"/.test(offline)||!offline.includes('<style>')||!offline.includes('<script type="module">')) throw Error('离线资源未内联')
-mkdirSync(dir,{recursive:true})
-writeFileSync(join(dir,file),offline)
+const release=join(dir,'release')
+mkdirSync(release,{recursive:true})
+writeFileSync(join(release,file),offline)
+const checksums=sha(offline)+'  '+file+'\n'
+writeFileSync(join(release,'SHA256SUMS.txt'),checksums)
 const files=new Map([['index.html',online]])
 for(const [key,value] of assets) {
   if(key.endsWith('.map')) {
@@ -57,14 +60,12 @@ for(const [key,value] of assets) {
 }
 if(data) files.set(path,json)
 else files.set(file,offline)
-// Only publish files from this build. Vite empties its dedicated output directory.
-
-const hashes=[]
+const manifest=[]
 for(const [key,value] of files) {
   mkdirSync(join(out,key,'..'),{recursive:true})
   writeFileSync(join(out,key),value)
-  hashes.push(sha(value)+'  '+key)
+  manifest.push(sha(value)+'  site/'+key)
 }
-writeFileSync(join(dir,'site.sha256'),hashes.sort().join('\n')+'\n')
-writeFileSync(join(dir,'SHA256SUMS.txt'),sha(offline)+'  '+(data?releaseFile:file)+'\n')
+manifest.push(sha(offline)+'  release/'+file,sha(checksums)+'  release/SHA256SUMS.txt')
+writeFileSync(join(dir,'build.sha256'),manifest.sort().join('\n')+'\n')
 console.log(term,buildId,files.size,'site files',file,Buffer.byteLength(offline),'bytes')
