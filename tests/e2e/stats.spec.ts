@@ -300,3 +300,32 @@ for(const reason of ['network','http503','parse','invalid','timeout'] as const) 
     expect(Object.keys(metrics).some(k=>/^catalog_retry_(fast|medium|slow|long)_s$/.test(k))).toBe(true)
   })
 }
+
+test('只上报操作类别，倒计时内的尝试与成功各计一次',async({page})=>{
+  const writes:Record<string,any>[]=[]
+  await mockSite(page)
+  await page.route(endpoint,r=>{
+    writes.push(r.request().postDataJSON())
+    return r.fulfill({json:{today:1,total:1},headers:{'access-control-allow-origin':new URL(site).origin}})
+  })
+  await page.goto(site)
+  await page.locator('#choose-class').click()
+  await page.locator('#class-name').fill('private-search')
+  await page.keyboard.press('Escape')
+  await page.locator('#enter').click()
+  await page.locator('#filters [type=submit]').click()
+  await page.locator('#candidates .course-name').first().click()
+  await page.keyboard.press('Escape')
+  const first=page.locator('#candidates td:last-child button.primary').first()
+  await first.click()
+  await page.locator('#timer-start').click()
+  await first.click()
+  await expect(page.locator('#message')).toContainText('尚未开始')
+  await page.locator('[data-action=back]').click()
+  await expect.poll(()=>writes.some(w=>w.metrics)).toBe(true)
+  const report=writes.find(w=>w.metrics)
+  expect(report.metrics).toMatchObject({classOpen:1,classCancel:1,classMiss:1,queryTab_0:1,courseDetail:1,
+    countdown:1,result_normal_early:1,result_normal_successes:1})
+  expect(report.attempts).toBeUndefined()
+  expect(JSON.stringify(writes)).not.toContain('private-search')
+})

@@ -2,6 +2,8 @@ import { describe,expect,it } from 'vitest'
 import { parseTime,importRows } from '../src/domain/import'
 import { slotsOverlap,fmtSksj } from '../src/domain/time'
 import { hash32,type Course } from '../src/domain/model'
+import { decideSelection } from '../src/domain/selection'
+import type { Practice } from '../src/domain/model'
 import { loadPractice,signatures } from '../src/storage'
 
 it('拆节次、单双周和 CSV 引号',()=>{
@@ -42,4 +44,15 @@ describe('存档升级',()=>{
     expect(result.notice).toContain('C')
     expect(load({[key]:{...state,signatures:signatures(['A'],byId)}}).notice).toBeFalsy()
   })
+})
+
+it('选课判定按实际拒绝原因返回唯一结果',()=>{
+  const c:Course={id:'A',name:'示例',code:'T',tab:'主修选课',credit:2,slots:[]}
+  const math={...c,name:'高等数学AⅡ'}
+  const state:Practice={enrolled:[],extras:[],remaining:{},seatVersion:1,scenario:'normal',maxCredits:26.75,
+    customLimit:false,countdownEndsAt:0,records:[]}
+  expect(decideSelection(c,state,[],true,1,null).counter).toBe('wrongRound')
+  expect(decideSelection(math,state,[{...math,id:'B'}],true,1,null).counter).toBe('mathHeld')
+  expect(decideSelection(c,{...state,enrolled:['A']},[c],false,0,null).counter).toBe('duplicate')
+  expect(decideSelection(c,{...state,countdownEndsAt:Date.now()+10000},[],false,0,null).counter).toBe('early')
 })

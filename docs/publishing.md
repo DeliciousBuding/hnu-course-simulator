@@ -87,3 +87,10 @@ ORDER BY day DESC,build,metric;
 - first_ 和 retry_ 分别统计首次及重试失败原因，取值为 network、timeout、http 加状态码、parse 或 invalid。仅两次均失败才记 loadCatalog。旧版本未自动重试，比较时按版本区分。
 - 交互耗时末尾的 s、m、l 对应操作时的屏宽档位（≤600、601–1024、>1024 CSS 像素）。历史无档位记录保留原样。
 - catalog_<来源>_<耗时>_<屏宽> 记录成功加载。network 表示有网络传输，cache 表示无传输且有解码数据，unknown 表示证据不足，retry 表示重试恢复。网络传输不等同于首次访问。首轮从资源开始加载（含预加载）计到解析校验结束，重试只计第二次。fast、medium、slow、long 对应小于 200、200 至不足 500、500 至不足 1500、至少 1500 毫秒。
+
+## 访问与练习指标
+
+- 带版本的每次浏览由 Worker 按北京时间计入一个 hour_00 至 hour_23 档位。browser、os、device、env 四组指标来自请求头，每组独立累计，不能相加。embedded 表示识别出的应用内环境，env_other 包括普通浏览器和无法辨认的环境。UA 可能被简化，分类仅为估算。
+- result_模式_结果 每条代表一次完成判定的尝试。正常、热门、超级和故障演练分别使用 normal、rush、super、drills。结果包括 successes、full、creditCap、conflicts、silent、rejected、contested、early（未开抢）、duplicate、wrongRound、mathHeld（未退原高数）、lost（请求丢失）。回执丢失在实际结果后附加 _receipt。超时是 lost 与回执丢失的合计，可与成功重叠。Worker 根据结果更新原有每日计数，兼容旧客户端。计算分模式成功率时，只用有结果明细的尝试作分母。
+- queryTab_0 到 queryTab_5 按标签顺序记录查询，不含搜索内容。classOpen、classApply、classCancel、classForget 记录选班打开及关闭方式，classMiss 在一次弹窗内曾出现无匹配输入时最多记一次。countdown、courseDetail 记录倒计时启动及课程详情打开次数。
+- ready 记录页面导航开始至首页可操作后的下一帧回调，分界为 500、1000、2500 毫秒。新指标从部署后开始记录，不回填历史。

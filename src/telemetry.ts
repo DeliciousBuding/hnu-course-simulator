@@ -3,7 +3,7 @@ import { $ } from './dom'
 export function initUsage(){
   const noop=()=>{};
   if (location.origin!=='https://deliciousbuding.github.io' || !['/hnu-course-simulator/','/hnu-course-simulator/index.html'].includes(location.pathname))
-    return {count:noop,start:noop,end:noop,metric:noop,catalog:noop,timing:noop,react:noop,flush:noop};
+    return {count:noop,result:noop,start:noop,end:noop,metric:noop,catalog:noop,timing:noop,react:noop,flush:noop};
   const endpoint='https://hnu-stats.delicious233.com/stats';
   const pref='hnu-simulator:usage';
   const opt=$('usage-opt');
@@ -16,22 +16,29 @@ export function initUsage(){
     if (saved==='on' || (saved!=='off' && !(navigator as Navigator & {globalPrivacyControl?:boolean}).globalPrivacyControl && navigator.doNotTrack!=='1')) opt.value='on';
   } catch {}
   function enabled() { return opt.value==='on'; }
+  let attempts=0;
   function count(key:string,n=1) {
     if (!enabled() || !n) return;
-    if (key==='attempts' && Number(batch.attempts)>=100) flush();
     batch[key]=Math.min((Number(batch[key])||0)+n,key==='seconds'?86400:key==='views'?1:100);
     if (!timer) timer=setTimeout(flush,20000);
   }
   function metric(key:string) {
     if (!enabled()) return;
     const existing=batch.metrics as Record<string,number>|undefined;
-    if (existing && !existing[key] && Object.keys(existing).length>=28) {
+    if (existing && !existing[key] && Object.keys(existing).length>=24) {
       send(JSON.stringify({build,metrics:existing}));
       delete batch.metrics;
+      attempts=0;
     }
     const metrics=(batch.metrics??={}) as Record<string,number>;
     metrics[key]=Math.min(100,(metrics[key]||0)+1);
     if (!timer) timer=setTimeout(flush,20000);
+  }
+  const modeKey=(mode:string)=>['normal','rush','super'].includes(mode)?mode:'drills';
+  function result(mode:string,outcome:string,receipt=false) {
+    if (!enabled()) return;
+    metric('result_'+modeKey(mode)+'_'+outcome+(receipt?'_receipt':''));
+    if (++attempts===100) flush();
   }
   const screen=()=>innerWidth<=600?'s':innerWidth<=1024?'m':'l';
   function catalog(url:string,since:number,retry:boolean) {
@@ -44,12 +51,16 @@ export function initUsage(){
     const ms=performance.now()-(retry?since:entries[0]?.startTime??since);
     metric('catalog_'+source+'_'+(ms<200?'fast':ms<500?'medium':ms<1500?'slow':'long')+'_'+screen());
   }
-  function timing(action:'open'|'enter'|'query'|'page'|'sync',since:number) {
+  function timing(action:'ready'|'open'|'enter'|'query'|'page'|'sync',since:number) {
     if (!enabled() || document.hidden) return;
     const size=screen();
     requestAnimationFrame(()=>{
       if (document.hidden) return;
       const ms=performance.now()-since;
+      if (action==='ready') {
+        metric('ready_'+(ms<500?'fast':ms<1000?'medium':ms<2500?'slow':'long')+'_'+size);
+        return;
+      }
       metric(action+'_'+(ms<50?'fast':ms<100?'medium':ms<200?'slow':'long')+'_'+size);
     });
   }
@@ -62,7 +73,7 @@ export function initUsage(){
     // Fixed ASCII fields only. Keep attempt/outcome and error/detail pairs together.
     const body=JSON.stringify({build,...batch});
     const {metrics,...counts}=batch;
-    batch={};
+    batch={};attempts=0;
     if (body.length<=1024) send(body);
     else {
       send(JSON.stringify({build,...counts}));
@@ -78,7 +89,7 @@ export function initUsage(){
   }
   function start(mode:string) {
     active=true;resume();
-    count(['normal','rush','super'].includes(mode)?mode:'drills');
+    count(modeKey(mode));
   }
   function end() { pause();active=false;flush(); }
   async function visit(countBrowser=true) {
@@ -113,7 +124,7 @@ export function initUsage(){
       }
       resume();
     } else {
-      batch={};since=0;clearTimeout(timer);timer=0;
+      batch={};attempts=0;since=0;clearTimeout(timer);timer=0;
       $('usage-line').hidden=true;
     }
   }
@@ -168,5 +179,5 @@ export function initUsage(){
   window.addEventListener('unhandledrejection',diagnose);
   $('download').addEventListener('click',()=>{count('downloads');flush();});
   apply();
-  return {count,start,end,metric,catalog,timing,flush,react:(error:unknown)=>diagnose({react:error})};
+  return {count,result,start,end,metric,catalog,timing,flush,react:(error:unknown)=>diagnose({react:error})};
 }

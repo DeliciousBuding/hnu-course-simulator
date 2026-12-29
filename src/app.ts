@@ -451,19 +451,14 @@ function setLimit(input:HTMLInputElement) {
   state.maxCredits=max; state.customLimit=true;
   save(); stats();
 }
-function decline(c:Course,report=false) {
-  const result=decideSelection(c,state,state.enrolled.map(findCourse),mathRound(),remainOf(c),conflictName(c))
-  if(report && result.counter) usage.count(result.counter)
-  return result.error
-}
 async function enroll(c:Course) {
   if (pending()) return;
   if ($('filters').querySelector<HTMLButtonElement>('[type=submit]')!.disabled) return;
-  const fault = state.countdownEndsAt>Date.now() ? 'normal' : simulate(state.scenario);
+  const mode=state.scenario;
+  const fault = state.countdownEndsAt>Date.now() ? 'normal' : simulate(mode);
   const prefix = c.name+'（'+c.id+'）';
   if (fault==='silent') {
-    usage.count('attempts');
-    usage.count('silent');
+    usage.result(mode,'silent');
     record(prefix+' · 点击无响应，未发出请求');
     return;
   }
@@ -477,27 +472,27 @@ async function enroll(c:Course) {
     inFlight=null;
     setQueued(null);
   }
-  usage.count('attempts');
-  if (fault==='lost' || fault==='receipt') usage.count('timeouts');
   if (fault==='lost') {
+    usage.result(mode,'lost');
     record(prefix+' · 请求丢失，未选入');
     unconfirmed=state;
     notify('请求超时，选课结果未知。请点击「刷新结果」。','error');
     return;
   }
-  if (fault==='contested' && !decline(c)) {
+  const decision=fault==='reject' ? {error:'系统繁忙，排队失败，请稍后重试。',counter:'rejected'} :
+    decideSelection(c,state,state.enrolled.map(findCourse),mathRound(),remainOf(c),conflictName(c));
+  if (fault==='contested' && !decision.error) {
     state.remaining[c.id]=0;
-    usage.count('contested');
+    usage.result(mode,'contested');
     record(prefix+' · 排队期间剩余名额被其他模拟学生选完');
     drawCandidates();
     notify('排队期间名额已被选完，本次未选入。可重新查询其他课堂。','error');
     return;
   }
   const before = fault==='receipt' ? JSON.parse(JSON.stringify(state)) : null;
-  const error = fault==='reject' ? '系统繁忙，排队失败，请稍后重试。' : decline(c,true);
-  if (fault==='reject') usage.count('rejected');
+  const {error,counter}=decision;
+  usage.result(mode,counter,fault==='receipt');
   if (!error) {
-    usage.count('successes');
     state.remaining[c.id] = remainOf(c)-1;
     state.enrolled.push(c.id);
   }
@@ -542,9 +537,16 @@ function drop(c:Course) {
 }
 const classSearch=$('class-name'), classOptions=$('class-names');
 let previewGroup='', classMatches:string[]=[];
+let classAction='classCancel', classMiss=false;
+$('classes').onclose=()=>{
+  usage.metric(classAction);
+  if (classMiss) usage.metric('classMiss');
+};
 function openClasses() {
   if (pending()) return;
   const started=performance.now();
+  classAction='classCancel'; classMiss=false;
+  usage.metric('classOpen');
   classSearch.value=state.group||'';
   $('forget-class').hidden=!state.group;
   filterClasses();
@@ -689,6 +691,7 @@ let lastSearch='';
 function searchChanged() {
   if (classSearch.value===lastSearch) return;
   filterClasses();
+  if (classSearch.value.trim() && !classMatches.length) classMiss=true;
 }
 classSearch.oninput=e=>{ if (!e.isComposing) searchChanged(); };
 classSearch.addEventListener('compositionend',searchChanged);
@@ -705,6 +708,7 @@ $('class-apply').onclick=()=>{
     if (box.defaultChecked) state.autoIds.push(box.value);
   }
   state.enrolled.push(...add.map(c=>c.id));
+  classAction='classApply';
   setGroup(name);
   if (add.length) usage.count('presets');
   record('按班级预置 '+add.length+' 个课堂'+(removed.length?'，移除原班 '+removed.length+' 个课堂':''));
@@ -728,6 +732,7 @@ function setGroup(group:string) {
 $('forget-class').onclick=()=>{
   if (pending()) return;
   state.autoIds=[];
+  classAction='classForget';
   setGroup('');
   $('classes').close();
   save(); notify('已解除班级，保留已选课程。');
@@ -752,6 +757,7 @@ function preset() {
   else apply();
 }
 function countdown() {
+  usage.metric('countdown');
   state.countdownEndsAt=Date.now()+10000;
   save(); tick();
 }
@@ -1076,6 +1082,7 @@ async function searchCourses(auto:boolean) {
     if (inFlight || unconfirmed) return;
   }
   usage.count('queries');
+  usage.metric('queryTab_'+labels.indexOf(tab));
   if (tab===labels[3]) usage.count('outside');
   if (peak) {
     const failure=Math.random();
@@ -1110,7 +1117,7 @@ $('next').onclick=()=>goToPage(page+1);
 $('size').onchange=()=>goToPage(1);
 $('pageNumber').onchange=e=>goToPage(Math.trunc(+$('pageNumber').value)||1);
 const {renderModes,renderRows,renderSelected,drawSchedule,setQueued}=createViews({
-  onError:usage.react,details,component,componentNote,seatInfo,courseInfo,remainOf,conflictName,drop,enroll,
+  onDetail:()=>usage.metric('courseDetail'),onError:usage.react,details,component,componentNote,seatInfo,courseInfo,remainOf,conflictName,drop,enroll,
   extra:c=>!!currentPlan && tab===labels[0] && c.category==='专业选修' && !currentPlan.audience.has(c),
   color:c=>special[c.code]==='ideology'?'optional':courseTab(c)===labels[0]?'':'alt',
   canDrop:c=>!mathRound()||isMath(c),

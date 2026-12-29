@@ -61,6 +61,7 @@ async function boot() {
   start(data,usage)
   document.getElementById('boot')!.remove()
   document.body.removeAttribute('data-loading')
+  usage.timing('ready',0)
 }
 
 boot().catch(error=>{

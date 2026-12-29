@@ -15,10 +15,10 @@ function api(t) {
     return {run:()=>q.run(...values),all:()=>({results:q.all(...values)})};
   }}}},LIMIT:{limit:async()=>({success:true})}};
   env.DB.batch=queries=>queries.map(q=>q.run());
-  const call=(data,site=origin)=>{
+  const call=(data,site=origin,ua='')=>{
     const body=JSON.stringify(data);
     return worker.fetch(new Request('https://stats.example/stats',data===undefined?{}:{
-      method:'POST',body,headers:{Origin:site,'Content-Length':String(Buffer.byteLength(body))}
+      method:'POST',body,headers:{Origin:site,'User-Agent':ua,'Content-Length':String(Buffer.byteLength(body))}
     }),env);
   };
   return {db,env,call};
@@ -69,6 +69,7 @@ test('client errors aggregate by source site without exposing details on GET',as
 
 test('build counts, timing buckets and source columns aggregate without changing legacy counts',async t=>{
   const {call,db}=api(t);
+  t.mock.method(Date,'now',()=>Date.parse('2026-12-28T06:30:00Z'))
   const build='abcd1234', key=build+'/react/TypeError/courses/l/20/';
   await call({build,views:1,browserDays:1,firstVisits:1});
   for (const col of [8,8,12]) {
@@ -78,7 +79,7 @@ test('build counts, timing buckets and source columns aggregate without changing
   assert.equal((await call({errors:1,issues:{[key.slice(0,-1)]:1}})).status,204);
   assert.deepEqual(db.prepare('select col,hits from all_client_errors order by col').all().map(r=>[r.col,r.hits]),[[0,1],[8,2],[12,1]]);
   assert.deepEqual(Object.fromEntries(db.prepare('select metric,hits from build_metrics').all().map(r=>[r.metric,r.hits])),
-    {views:1,errors:3,page_fast:6,migrated:3,loadScript:1});
+    {views:1,errors:3,page_fast:6,migrated:3,loadScript:1,os_other:1,env_other:1,browser_other:1,device_unknown:1,hour_14:1});
   for (const bad of [{build},{build:'private',views:1},{build,metrics:{views:1}},{metrics:{loadStyle:1}},
     {build,metrics:{loadStyle:101}},{build,metrics:{user:'a'}},{build,errors:1,issues:{[key+'12345678']:1}},
     {build:'aaaaaaaa',errors:1,issues:{[key+'3']:1}}]) assert.equal((await call(bad)).status,400);
@@ -94,4 +95,43 @@ test('accept coarse timing and retry diagnostics, reject free text dimensions',a
   assert.deepEqual(Object.fromEntries(db.prepare('SELECT metric,hits FROM build_metrics').all().map(r=>[r.metric,r.hits])),metrics)
   for(const key of ['first_http200','retry_http600','query_fast_390','catalog_cache_slow','first_some-url'])
     assert.equal((await call({build,metrics:{[key]:1}})).status,400)
+})
+
+test('one view increments separate coarse groups and Beijing hour without persisting raw UA',async t=>{
+  const {call,db}=api(t)
+  t.mock.method(Date,'now',()=>Date.parse('2026-12-28T16:30:00Z'))
+  for(const ua of [
+    'iPhone Mobile AppleWebKit MicroMessenger/8.0 private-test',
+    'Android Mobile Chrome/100 QQ/9.0',
+    'Windows NT Chrome/100 Edg/123',
+    'iPad Mobile AppleWebKit Version/17 Safari/605',
+    'Android 14; wv) Chrome/123 Mobile',
+    'Linux Firefox/120',
+    'Macintosh Chrome/120',
+    ''
+  ]) assert.equal((await call({views:1,build:'deadbeef'},origin,ua)).status,200)
+  const metrics=Object.fromEntries(db.prepare("SELECT metric,hits FROM build_metrics WHERE day='2026-12-29'").all().map(r=>[r.metric,r.hits]))
+  assert.deepEqual(metrics,{
+    views:8,hour_00:8,env_wechat:1,env_qq:1,env_other:5,env_webview:1,
+    os_ios:2,os_android:2,os_linux:1,os_mac:1,os_windows:1,os_other:1,
+    device_phone:3,device_tablet:1,device_desktop:3,device_unknown:1,
+    browser_embedded:3,browser_chrome:1,browser_firefox:1,browser_edge:1,browser_safari:1,browser_other:1
+  })
+  for(const key of ['browser_edge','hour_00','env_qq','device_phone','queryTab_6','result_normal_private'])
+    assert.equal((await call({build:'deadbeef',metrics:{[key]:1}})).status,400)
+})
+
+test('result totals have one denominator, including lost requests and successful missing receipts',async t=>{
+  const {call,db}=api(t)
+  const build='abcdef12'
+  const metrics={result_normal_early:2,result_rush_duplicate:1,result_normal_wrongRound:1,result_normal_mathHeld:1,
+    result_super_successes_receipt:2,result_super_lost:1,result_drills_rejected:1,result_rush_full:4,queryTab_2:5}
+  assert.equal((await call({build,metrics})).status,204)
+  for(const bad of [{build,metrics,attempts:13},{build,metrics:{result_super_lost:100,result_normal_early:1}}])
+    assert.equal((await call(bad)).status,400)
+  const row=db.prepare('SELECT * FROM daily WHERE attempts>0').get()
+  assert.deepEqual([row.attempts,row.successes,row.timeouts,row.full,row.rejected],[13,2,3,4,1])
+  assert.equal(db.prepare("SELECT SUM(hits) AS n FROM build_metrics WHERE metric LIKE 'result_%'").get().n,13)
+  assert.equal((await call({build,attempts:1,full:1})).status,204)
+  assert.equal(db.prepare('SELECT SUM(attempts) AS n FROM daily').get().n,14)
 })

@@ -8,6 +8,7 @@ import type { Course, Teaching } from '../domain/model'
 
 interface Actions {
   onError(error:unknown):void
+  onDetail():void
   details(c:Course):Teaching
   component(c:Course):string
   componentNote(c:Course,selected:Course[]):string
@@ -66,6 +67,7 @@ const CourseRow=memo(function CourseRow({api,c,extra,conflict,seats,seatTitle,se
     $('seat-title').textContent=c.name+(course?' · 课程详情':' · 模拟余量')
     $('seat-detail').textContent=(course?api.courseInfo(c)+'\n\n':'')+seatTitle
     $('seats').showModal()
+    if(course) api.onDetail()
   }
   return <tr>
     {cell(c.id)}{cell(c.code)}
