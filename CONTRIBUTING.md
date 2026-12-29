@@ -10,15 +10,16 @@
 
 ## 本地验证
 
-直接双击 `index.html` 可以用合成示例练习。使用 Node.js 24 和 pnpm 运行自动化测试。
+使用 Node.js 24 和 pnpm。开发时运行 `pnpm dev` 加载合成示例。
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm run check
+pnpm exec playwright install chromium
 pnpm run test:e2e
 ```
 
-Windows 默认使用 Edge。其他系统先执行 `pnpm exec playwright install chromium`。如需在浏览器通过 HTTP 调试，运行 `pnpm run preview` 并访问 `http://127.0.0.1:4173/`。
+测试默认使用 Playwright 配套的 Chromium。如需在浏览器通过 HTTP 调试，运行 `pnpm run preview` 并访问 `http://127.0.0.1:4173/`。
 
 修改 Excel 导入器时额外运行以下命令。
 
@@ -30,7 +31,7 @@ python -B -m unittest discover -s tests -p "test_*.py"
 ## 提交 Pull Request
 
 1. Fork 仓库，从最新的 `main` 新建分支。一次解决一个问题，直接提 PR 即可。
-2. 网页和离线版只维护根目录的 `index.html`，不引入在线依赖。修复问题时用合成数据验证修复前后的行为。
+2. 共用 HTML 骨架和 `src/` 源码。课程分类、选课判定、时间和导入规则在 `src/domain/`，交互入口在 `src/app.ts`，React 表格组件在 `src/ui/`。修复问题时用合成数据验证修复前后的行为。
 3. 界面改动请看桌面和手机宽度，确认主要操作仍然可用。只在 PR 中提供已脱敏的截图。
 4. 提交前检查 `git diff --cached`，确认不含真实清单、个人记录、凭据和构建产物。按模板说明变化、验证结果和未测项目。
 

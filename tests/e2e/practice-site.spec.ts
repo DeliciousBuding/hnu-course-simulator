@@ -14,13 +14,13 @@ async function enter(page: Page, mode='normal') {
   await expect(first(page)).toBeVisible();
 }
 
-test('Pages 子路径下载的单文件与站点完全一致', async ({page}) => {
+test('Pages 子路径下载经过构建的离线单文件', async ({page}) => {
   await page.goto('/hnu-course-simulator/');
   const promise = page.waitForEvent('download');
   await page.locator('#download').click();
   const file = await promise;
   expect(file.suggestedFilename()).toBe('hnu-选课模拟器-2026-2027-2.html');
-  expect(readFileSync(await file.path())).toEqual(readFileSync('index.html'));
+  expect(readFileSync(await file.path())).toEqual(readFileSync('dist/hnu-选课模拟器-2026-2027-2.html'));
 });
 
 test('三种场景入口、六个分类、翻页、筛选和重置', async ({page}) => {
@@ -269,7 +269,7 @@ test('容量快照、超额与估算均按教学班计算，选退课可逆', as
   const data={term:'2026-2027-2',courses:rows,capacity:{reference:{T0:12,T1:12,T2:12},estimated:{T3:25}}};
   await page.route('**/sample',route=>route.fulfill({
     contentType:'text/html; charset=utf-8',
-    body:readFileSync('index.html','utf8').replace('type="application/json">null', 'type="application/json">'+JSON.stringify(data)),
+    body:readFileSync('dist/hnu-选课模拟器-2026-2027-2.html','utf8').replace('type="application/json">null', 'type="application/json">'+JSON.stringify(data)),
   }));
   await page.goto('/sample');
   await page.locator('#enter').click();
@@ -553,7 +553,7 @@ test('手机选班可滚到末尾，输入法组词时保留列表，提交后�
     credit:2,teacher:'教师',tab:'主修选课',slots:[{day:1,period:1,weeks:[1]}]
   }]};
   await page.route('**/sample',r=>r.fulfill({contentType:'text/html; charset=utf-8',
-    body:readFileSync('index.html','utf8').replace('type="application/json">null','type="application/json">'+JSON.stringify(data))}));
+    body:readFileSync('dist/hnu-选课模拟器-2026-2027-2.html','utf8').replace('type="application/json">null','type="application/json">'+JSON.stringify(data))}));
   await page.setViewportSize({width:320,height:640});
   await page.goto('/sample');
   await page.locator('#choose-class').click();
@@ -649,7 +649,7 @@ test('按课号归属，跨班讲授和指导同属主修，换专业后转为�
   const data={term:'2026-2027-2',courses:rows,curriculum:{plans:{'甲班24':['D']},special:{E:'second'}},
     capacity:{reference:{},estimated:{}}};
   await page.route('**/sample',r=>r.fulfill({contentType:'text/html; charset=utf-8',
-    body:readFileSync('index.html','utf8').replace('type="application/json">null','type="application/json">'+JSON.stringify(data))}));
+    body:readFileSync('dist/hnu-选课模拟器-2026-2027-2.html','utf8').replace('type="application/json">null','type="application/json">'+JSON.stringify(data))}));
   await page.goto('/sample');
   await page.locator('#choose-class').click();
   await page.locator('#class-name').fill('甲班2401班');
@@ -697,7 +697,7 @@ test('开课对象优先，预置参考必修属性，两版通选分类独立�
     teaching:{S0:attr,S1:attr,S7:{2024:'自然',2020:'写作'},S8:{2024:'艺术',2020:'历史'},S9:{sport:'网球'}}};
   await page.route('**/example',r=>r.fulfill({
     contentType:'text/html; charset=utf-8',
-    body:readFileSync('index.html','utf8').replace('type="application/json">null','type="application/json">'+JSON.stringify(data))
+    body:readFileSync('dist/hnu-选课模拟器-2026-2027-2.html','utf8').replace('type="application/json">null','type="application/json">'+JSON.stringify(data))
   }));
   await page.goto('/example');
   await page.locator('#choose-class').click();

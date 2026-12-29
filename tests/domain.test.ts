@@ -1,0 +1,45 @@
+import { describe,expect,it } from 'vitest'
+import { parseTime,importRows } from '../src/domain/import'
+import { slotsOverlap,fmtSksj } from '../src/domain/time'
+import { hash32,type Course } from '../src/domain/model'
+import { loadPractice,signatures } from '../src/storage'
+
+it('拆节次、单双周和 CSV 引号',()=>{
+  const odd=parseTime('1-16单周 星期一 1-2')
+  expect(slotsOverlap(odd,parseTime('2-16双周 星期一 2-3'))).toBe(false)
+  expect(slotsOverlap(odd,parseTime('3周 星期一 2-3'))).toBe(true)
+  expect(fmtSksj(parseTime('1-8周 星期二 3-4'))).toContain('星期二 3-4')
+  expect(importRows('课程编码,课程名称\nX,"A,B"','2026-2027-2')).toEqual([{code:'X',name:'A,B'}])
+})
+
+describe('存档升级',()=>{
+  const courses:Course[]=[{id:'A',code:'ABC',name:'示例',tab:'主修选课',slots:[],credit:1}]
+  const byId=new Map(courses.map(c=>[c.id,c]))
+  const legacy='hnu-simulator:v1:2026-2027-2:'
+  const key='hnu-simulator:v2:2026-2027-2'
+  const old=legacy+hash32(JSON.stringify(courses))
+  const state={enrolled:['A','B'],extras:[{id:'B'}],group:'示例2401班',maxCredits:25,customLimit:true}
+  const load=(values:Record<string,unknown>)=>loadPractice({
+    ...values,getItem:(k:string)=>k in values?JSON.stringify(values[k]):null
+  } as unknown as Storage,key,courses,byId)
+  it('匹配旧数据，保留自定义上限、选课和导入记录',()=>{
+    const result=load({[old]:state,[legacy+'123']:{...state,enrolled:[]}})
+    expect(result.saved).toMatchObject(state)
+    expect(result.notice).toBeFalsy()
+  })
+  it('已清空的新版记录不可再从旧版恢复',()=>{
+    expect(load({[old]:state,[key]:{...state,enrolled:[]}}).saved?.enrolled).toEqual([])
+  })
+  it('换学期不串档，多个不匹配版本不猜测',()=>{
+    expect(load({[legacy.replace('-2:', '-1:')+'1']:state}).saved).toBeUndefined()
+    expect(load({[legacy+'1']:state,[legacy+'2']:state}).notice).toBeTruthy()
+  })
+  it('课堂变更提示核对，停开课堂从预置中移除，导入课程保留',()=>{
+    const result=load({[key]:{...state,enrolled:['A','B','C'],autoIds:['A','C'],signatures:{A:0}}})
+    expect(result.saved?.enrolled).toEqual(['A','B'])
+    expect(result.saved?.autoIds).toEqual(['A'])
+    expect(result.notice).toContain('A')
+    expect(result.notice).toContain('C')
+    expect(load({[key]:{...state,signatures:signatures(['A'],byId)}}).notice).toBeFalsy()
+  })
+})

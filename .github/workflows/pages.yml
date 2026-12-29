@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       sha256:
-        description: SHA-256 of the locally verified HTML
+        description: SHA-256 of the verified site manifest
         required: true
         type: string
 permissions:
@@ -24,10 +24,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Build only the requested HTML
+      - run: pnpm install --frozen-lockfile
+      - name: Build the verified semester
         env:
           PART1: ${{ secrets.PAGES_CATALOG_1 }}
           PART2: ${{ secrets.PAGES_CATALOG_2 }}
@@ -43,13 +45,12 @@ jobs:
           if (!encoded) throw Error('Missing temporary catalog');
           writeFileSync(process.env.RUNNER_TEMP + '/catalog.json', brotliDecompressSync(Buffer.from(encoded, 'base64')));
           NODE
-          node scripts/build-standalone.mjs --catalog "$RUNNER_TEMP/catalog.json"
-          mkdir public
-          cp .local/*.html public/index.html
-          test "$(sha256sum public/index.html | cut -d' ' -f1)" = "$EXPECTED"
+          node scripts/build.mjs --catalog "$RUNNER_TEMP/catalog.json"
+          test "$(sha256sum .local/site.sha256 | cut -d' ' -f1)" = "$EXPECTED"
+          (cd .local/site && sha256sum -c ../site.sha256)
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: public
+          path: .local/site
       - uses: actions/deploy-pages@v4
         id: deploy

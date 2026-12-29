@@ -1,10 +1,14 @@
 import {test,expect} from '@playwright/test';
+async function mockSite(browser:import('@playwright/test').Page|import('@playwright/test').BrowserContext) {
+  await browser.route(site+'assets/*',r=>r.fulfill({path:'dist/site/assets/'+new URL(r.request().url()).pathname.split('/').pop()}));
+  await browser.route(site,r=>r.fulfill({path:'dist/site/index.html',contentType:'text/html'}));
+}
 const site='https://deliciousbuding.github.io/hnu-course-simulator/';
 const endpoint='https://hnu-stats.delicious233.com/stats';
 test('线上匿名统计只发送计数，关闭后刷新也不再上报',async ({page})=>{
   const writes:unknown[]=[];
   let requests=0;
-  await page.route(site,r=>r.fulfill({path:'index.html',contentType:'text/html'}));
+  await mockSite(page);
   await page.route(endpoint,async r=>{
     requests++;
     const req=r.request();
@@ -45,7 +49,7 @@ test('线上匿名统计只发送计数，关闭后刷新也不再上报',async 
 });
 
 test('统计不可达仍可进入模拟并选课',async ({page})=>{
-  await page.route(site,r=>r.fulfill({path:'index.html',contentType:'text/html'}));
+  await mockSite(page);
   await page.route(endpoint,r=>r.abort());
   await page.goto(site);
   await expect(page.locator('#usage-line')).toBeHidden();
@@ -56,7 +60,7 @@ test('统计不可达仍可进入模拟并选课',async ({page})=>{
 
 test('跨北京时间午夜只增加当日访客，同浏览器两个标签页只算一次',async ({context,page})=>{
   const writes:Record<string,number>[]=[];
-  await context.route(site,r=>r.fulfill({path:'index.html',contentType:'text/html'}));
+  await mockSite(context);
   await context.route(endpoint,async r=>{
     writes.push(r.request().postDataJSON());
     await r.fulfill({json:{today:1,total:1},headers:{'access-control-allow-origin':new URL(site).origin}});
@@ -78,7 +82,7 @@ test('跨北京时间午夜只增加当日访客，同浏览器两个标签页�
 test('频繁操作合并为一次上报，结束时补交剩余计数',async({page})=>{
   const writes:Record<string,number>[]=[];
   await page.clock.install();
-  await page.route(site,r=>r.fulfill({path:'index.html',contentType:'text/html'}));
+  await mockSite(page);
   await page.route(endpoint,r=>{
     writes.push(r.request().postDataJSON());
     return r.fulfill({json:{today:1,total:1},headers:{'access-control-allow-origin':new URL(site).origin}});
@@ -102,7 +106,7 @@ test('频繁操作合并为一次上报，结束时补交剩余计数',async({pa
 test('错误按类别与行号合并，过滤原文和其他站点位置，关闭后不再记录',async({page})=>{
   const writes:Record<string,any>[]=[];
   await page.setViewportSize({width:390,height:820});
-  await page.route(site,r=>r.fulfill({path:'index.html',contentType:'text/html'}));
+  await mockSite(page);
   await page.route(endpoint,r=>{
     writes.push(r.request().postDataJSON());
     return r.fulfill({json:{today:1,total:1},headers:{'access-control-allow-origin':new URL(site).origin}});
@@ -111,9 +115,10 @@ test('错误按类别与行号合并，过滤原文和其他站点位置，关�
   await expect(page.locator('#usage-line')).toBeVisible();
   await page.locator('#choose-class').click();
   const trigger=()=>page.evaluate(()=>{
+    const file=document.querySelector<HTMLScriptElement>('script[type=module][src]')!.src;
     const error=new TypeError('private-value');
-    error.stack='TypeError: private-value\n at f ('+location.href+':127:9)';
-    for(let i=0;i<2;i++) window.dispatchEvent(new ErrorEvent('error',{filename:location.href,lineno:94,error,message:'private-value'}));
+    error.stack='TypeError: private-value\n at f ('+file+':127:9)';
+    for(let i=0;i<2;i++) window.dispatchEvent(new ErrorEvent('error',{filename:file,lineno:94,error,message:'private-value'}));
     window.dispatchEvent(new PromiseRejectionEvent('unhandledrejection',{promise:Promise.resolve(),reason:error}));
     window.dispatchEvent(new ErrorEvent('error',{filename:'https://external.invalid/test',lineno:75,message:'private-value'}));
     window.dispatchEvent(new Event('pagehide'));

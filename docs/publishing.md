@@ -2,7 +2,7 @@
 
 日常修改和测试只用合成示例。以下步骤仅供获准发布学期清单的维护者使用。
 
-## 生成单文件
+## 生成网页版和离线版
 
 原始 Excel 和转换后的 JSON 放在被 Git 忽略的 `data/`。每个学期单独命名。先检查是否含个人选课记录、学号、联系方式、私有链接或无关备注。
 
@@ -10,7 +10,7 @@
 python -m pip install pandas xlrd openpyxl
 python scripts/import-catalog.py data/课程清单.xls --capacity data/容量汇总.xlsx --term 2026-2027-2 --out data/2026-2027-2.json
 python scripts/attach-curriculum.py data/2026-2027-2.json data/curriculum data/classified.json --source data/课程清单.xls --summary data/容量汇总.xlsx
-node scripts/build-standalone.mjs --catalog data/classified.json
+node scripts/build.mjs --catalog data/classified.json
 ```
 
 原始清单提供考核方式和开课名单。分类汇总工作簿应含全校教学班总表、班级课表全量、体育课程和两版通识分类。按教学班号及课号核对课程属性，通识模块按课号匹配。班级课表缺少未排时间的课堂，因此不能用它替换原始清单。新学期如栏目变动，先检查表头和对照结果。
@@ -21,19 +21,22 @@ node scripts/build-standalone.mjs --catalog data/classified.json
 
 可选参数 `--capacity` 指向按栏目分类的汇总表。只用教学班号匹配容量，核对课程编号与已选人数，多时段重复行不重复计数。容量冲突、人数不符或学期不符时停止导入。没有容量时，按课程分类和通知单类别分组，至少有 10 个不同教学班才用容量中位数，样本不足时生成模拟余量。省略汇总表时全部使用模拟生成。
 
-本地打开 `.local/hnu-选课模拟器-2026-2027-2.html`，核对学期、课堂数、时段和选退课。构建只替换数据，页面逻辑与 `index.html` 相同。加载、查询和导入不需要网络。
+构建前运行 `pnpm install --frozen-lockfile`、`pnpm run check`、`pnpm run test:e2e`。示例写入 `dist/`。指定清单后，`.local/site/` 包含 Pages 入口、脚本、样式、独立的课程 JSON。`.local/` 另有离线 HTML 和 SHA256SUMS.txt。用本地 HTTP 预览和断网双击分别验证选班、学分、选退课、导入和周课表。发布前核对清单与授权范围。
 
-## GitHub Pages
+## 发布稳定版与 GitHub Pages
 
-在仓库启用 GitHub Actions 部署 Pages。确保当前 GitHub CLI 账号可以管理该仓库的 github-pages 环境，当前分支与远端 main 一致。
+仅从与远程 main 一致的干净工作区发布。使用具备管理 github-pages 环境权限的 GitHub CLI 账号。两个流程串行执行，共用临时环境密钥。
 
 ```sh
+node scripts/publish-pages.mjs data/classified.json --release
 node scripts/publish-pages.mjs data/classified.json
 ```
 
-脚本将压缩后的清单临时传入 Pages 环境。工作流校验 HTML 的 SHA-256 后，只发布一个入口文件。发布结束检查运行结果、环境中无残留的 `PAGES_CATALOG_` 临时值、部署中间产物已清理。在线核对下载件与本地成品的 SHA-256。
+稳定版使用 package.json 的 version 新建 v 版本标签，不覆盖既有发布。先验证 Release 的离线 HTML 和校验文件，再发布引用它的网页。日常仅更新 Pages 时保留最近稳定版号和对应学期。更换学期时先发布新的稳定版。保留学期标签作为历史快照。
 
-任何访问者都可以保存网页和读取清单。不要把含真实数据的 HTML、源表或转换件提交到任何分支、PR、Release 或公开反馈。普通源码推送只运行检查，不会将示例数据部署到线上。
+工作流通过临时密钥读取压缩清单，校验构建清单的摘要和每个产物。结束后确认无 PAGES_CATALOG_ 残留、清理部署中间产物，逐个下载线上资源核对 site.sha256。任何原始 JSON、Excel、个人课表、源映射都不得附在 Release 或提交 Git。发布版 JSON 仅通过 Pages 的内容哈希地址提供。普通 push 只运行检查。
+
+入口由 Pages 的 HTTP 缓存控制。JS、CSS、JSON 随内容更换 URL，课程清单按该地址优先使用浏览器缓存。加载失败时重试入口，不能回退到示例课表。存档按学期独立，第一次打开自动匹配旧版课程摘要键。多个无法确定的旧档不会自动合并。离线文件无法直接读取网页站点的存储，请使用导出导入。
 
 ## 可选的匿名统计
 
@@ -68,4 +71,4 @@ FROM client_errors
 ORDER BY day DESC, hits DESC LIMIT 30;
 ```
 
-版本号是内联程序正文的 8 位十六进制校验值，与浏览器或用户无关。用对应版本的模拟器控制台执行 `hash32(document.scripts[1].textContent).toString(16).padStart(8,'0')` 核对。行号指向当次发布的 HTML，0 表示没有可核对的本页位置。screen 的 s、m、l 对应三档窗口宽度；kind 为 js 或 promise。明细条数有上限，不要求总和等于历史 errors 总数。
+版本号取构建后入口脚本 SHA-256 的前 8 位，与用户无关。只汇总该脚本的行号，0 表示无法定位。用同一提交构建的 `.local/maps/<版本号>.map` 辅助排查，不发布源映射。screen 的 s、m、l 对应三档窗口宽度，kind 为 js 或 promise。明细有数量上限。

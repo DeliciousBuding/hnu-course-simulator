@@ -1,0 +1,56 @@
+name: Publish offline simulator
+on:
+  workflow_dispatch:
+    inputs:
+      sha256:
+        description: SHA-256 of the verified offline checksum file
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - name: Build the verified semester
+        env:
+          PART1: ${{ secrets.PAGES_CATALOG_1 }}
+          PART2: ${{ secrets.PAGES_CATALOG_2 }}
+          PART3: ${{ secrets.PAGES_CATALOG_3 }}
+          PART4: ${{ secrets.PAGES_CATALOG_4 }}
+          EXPECTED: ${{ inputs.sha256 }}
+        run: |
+          node scripts/check-public-hygiene.mjs
+          node --input-type=module <<'NODE'
+          import { brotliDecompressSync } from 'node:zlib';
+          import { writeFileSync } from 'node:fs';
+          const encoded = [1,2,3,4].map(n => process.env['PART'+n]).join('');
+          if (!encoded) throw Error('Missing temporary catalog');
+          writeFileSync(process.env.RUNNER_TEMP + '/catalog.json', brotliDecompressSync(Buffer.from(encoded, 'base64')));
+          NODE
+          node scripts/build.mjs --catalog "$RUNNER_TEMP/catalog.json"
+          test "$(sha256sum .local/SHA256SUMS.txt | cut -d' ' -f1)" = "$EXPECTED"
+          (cd .local && sha256sum -c SHA256SUMS.txt)
+      - name: Publish the verified offline build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          file=$(cut -c67- .local/SHA256SUMS.txt)
+          gh release create "v$version" --target "$GITHUB_SHA" --title "模拟选课中心 v$version" \
+            --notes "下载 HTML 后可直接离线练习。课程数据与本次发布的网页版一致。离线版不发送使用统计。更新文件前请先导出已有选课记录。" \
+            ".local/$file" .local/SHA256SUMS.txt

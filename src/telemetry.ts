@@ -1,0 +1,122 @@
+import { $ } from './dom'
+// Only the published online copy participates. No identifiers or free text.
+export function initUsage(){
+  const noop=()=>{};
+  if (location.origin!=='https://deliciousbuding.github.io' || !['/hnu-course-simulator/','/hnu-course-simulator/index.html'].includes(location.pathname))
+    return {count:noop,start:noop,end:noop};
+  const endpoint='https://hnu-stats.delicious233.com/stats';
+  const pref='hnu-simulator:usage';
+  const opt=$('usage-opt');
+  const options:RequestInit={credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'};
+  let batch:Record<string,number|Record<string,number>>={},timer:number|undefined,active=false,since=0,viewed=false;
+  $('usage-pref').hidden=false;
+  opt.value='off';
+  try {
+    const saved=localStorage.getItem(pref);
+    if (saved==='on' || (saved!=='off' && !(navigator as Navigator & {globalPrivacyControl?:boolean}).globalPrivacyControl && navigator.doNotTrack!=='1')) opt.value='on';
+  } catch {}
+  function enabled() { return opt.value==='on'; }
+  function count(key:string,n=1) {
+    if (!enabled() || !n) return;
+    if (key==='attempts' && Number(batch.attempts)>=100) flush();
+    batch[key]=Math.min((Number(batch[key])||0)+n,key==='seconds'?86400:key==='views'?1:100);
+    if (!timer) timer=setTimeout(flush,20000);
+  }
+  function flush() {
+    clearTimeout(timer);timer=0;
+    if (!enabled() || !Object.keys(batch).length) return;
+    const body=JSON.stringify(batch);
+    batch={};
+    try { fetch(endpoint,{...options,method:'POST',body,keepalive:true}).catch(noop); } catch {}
+  }
+  function pause() {
+    if (since) count('seconds',Math.max(0,Math.round((performance.now()-since)/1000)));
+    since=0;
+  }
+  function resume() {
+    if (active && enabled() && !document.hidden && !since) since=performance.now();
+  }
+  function start(mode:string) {
+    active=true;resume();
+    count(['normal','rush','super'].includes(mode)?mode:'drills');
+  }
+  function end() { pause();active=false;flush(); }
+  async function visit() {
+    if (!enabled()) return;
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),12000);
+    try {
+      const day=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+      const last=localStorage.getItem(pref+':day');
+      const data={views:1,[innerWidth<=600?'smallScreen':innerWidth<=1024?'mediumScreen':'largeScreen']:1};
+      if (last!==day) data.browserDays=1;
+      if (!last) data.firstVisits=1;
+      const res=await fetch(endpoint,{...options,method:'POST',body:JSON.stringify(data),
+        keepalive:true,signal:controller.signal});
+      if (!res.ok) return;
+      const {today,total}=await res.json();
+      if (!Number.isSafeInteger(today) || !Number.isSafeInteger(total)) return;
+      localStorage.setItem(pref+':day',day);
+      if (!enabled()) return;
+      $('usage-line').textContent='今日访问约 '+today.toLocaleString('zh-CN')+' 人 · 累计访问约 '+total.toLocaleString('zh-CN')+' 人';
+      $('usage-line').hidden=false;
+    } catch {} finally { clearTimeout(timeout); }
+  }
+  function apply() {
+    if (enabled()) {
+      if (viewed && $('usage-line').textContent) $('usage-line').hidden=false;
+      if (!viewed) {
+        viewed=true;
+        if (navigator.locks) navigator.locks.request(pref,visit).catch(noop);
+        else visit();
+      }
+      resume();
+    } else {
+      batch={};since=0;clearTimeout(timer);timer=0;
+      $('usage-line').hidden=true;
+    }
+  }
+  opt.onchange=()=>{
+    try { localStorage.setItem(pref,opt.value); } catch {}
+    apply();
+  };
+  window.addEventListener('storage',e=>{
+    if (e.key===pref && e.newValue==='off') {opt.value='off';apply();}
+  });
+  document.addEventListener('visibilitychange',()=>{
+    if (document.hidden) {pause();flush();} else resume();
+  });
+  window.addEventListener('pagehide',()=>{pause();flush();});
+  window.addEventListener('pageshow',resume);
+  // Only fixed labels and the line of our own app script leave the browser.
+  const build=document.getElementById('catalog')!.dataset.build||'00000000';
+  function diagnose(event:ErrorEvent|PromiseRejectionEvent) {
+    if (!enabled() || Number(batch.errors)>=100) return;
+    count('errors');
+    try {
+      const promise='reason' in event;
+      const err=promise?event.reason:event.error;
+      const type=['TypeError','ReferenceError','RangeError','SyntaxError','SecurityError','InvalidStateError','NotSupportedError','AbortError'].includes(err?.name)?err.name:'Other';
+      const file=document.querySelector<HTMLScriptElement>('script[type=module][src]')?.src || location.href.split('#')[0];
+      let line=!promise && event.filename===file?event.lineno:0;
+      if (!line && typeof err?.stack==='string') {
+        const frame=err.stack.split('\n',12).find((s:string)=>s.includes(file+':'));
+        line=Number(frame?.split(file+':')[1]?.match(/^(\d+):/)?.[1])||0;
+      }
+      if (!Number.isInteger(line) || line<0 || line>9999) line=0;
+      const dialog=document.querySelector('dialog[open]')?.id||'';
+      const phase=['classes','import','settings','seats','confirm'].includes(dialog)?dialog:
+        document.readyState==='loading'?'init':!$('entry').hidden?'entry':
+        $('tableDivWarp').getAttribute('aria-busy')==='true'?'loading':'courses';
+      const size=innerWidth<=600?'s':innerWidth<=1024?'m':'l';
+      const key=[build,promise?'promise':'js',type,phase,size,line].join('/');
+      const issues=(batch.issues??={}) as Record<string,number>;
+      if (issues[key] || Object.keys(issues).length<4) issues[key]=Math.min(100,(issues[key]||0)+1);
+    } catch {} // A broken error object must not break the page.
+  }
+  window.addEventListener('error',diagnose);
+  window.addEventListener('unhandledrejection',diagnose);
+  $('download').addEventListener('click',()=>{count('downloads');flush();});
+  apply();
+  return {count,start,end};
+}

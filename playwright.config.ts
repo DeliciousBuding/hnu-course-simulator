@@ -10,7 +10,7 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:4173',
     headless: true,
-    channel: process.platform === 'win32' ? 'msedge' : 'chromium',
+    launchOptions:{ executablePath:process.env.PW_LOCAL_BROWSER },
   },
   webServer: {
     command: 'node scripts/preview-site.mjs',

@@ -2,8 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const source = readFileSync('index.html', 'utf8');
-const style = source.slice(source.indexOf('<style>') + 7, source.indexOf('</style>'));
+const style = readFileSync('src/styles.css','utf8');
 const root = style.match(/:root\{([\s\S]*?)\}/)[1];
 const declared = new Set([...root.matchAll(/--([\w-]+)\s*:/g)].map(m => m[1]));
 const body = style.replace(/:root\{[\s\S]*?\}/, '');

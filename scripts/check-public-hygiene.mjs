@@ -24,7 +24,7 @@ const RULES = [
 ];
 
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
-const IGNORE_DIRS = new Set(['node_modules', '.git', 'data', '.local', 'test-results', 'playwright-report']);
+const IGNORE_DIRS = new Set(['dist','node_modules', '.git', 'data', '.local', 'test-results', 'playwright-report']);
 
 function loadNeedles(relPath) {
   const full = path.join(process.env.HNU_CHECK_DIR || path.join(ROOT, 'data'), path.basename(relPath));
@@ -61,10 +61,7 @@ for (const file of files) {
   }
   scanned += 1;
   const text = fs.readFileSync(file, 'utf8');
-  if (rel === 'index.html' || (rel.startsWith('dist/') && ext === '.html')) {
-    if (rel !== 'index.html' && text !== fs.readFileSync(path.join(ROOT,'index.html'),'utf8')) {
-      hits.push(rel + ': 分发文件与公开入口不一致');
-    }
+  if (rel === 'index.html') {
     const embedded = /<script id="catalog" type="application\/json">([\s\S]*?)<\/script>/.exec(text);
     if (!embedded || JSON.parse(embedded[1]) !== null) hits.push(rel + ': 公开版只能包含生成的示例数据');
   }
