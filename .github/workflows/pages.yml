@@ -64,9 +64,11 @@ jobs:
           (cd .local && sha256sum -c build.sha256)
           (cd .local/release && sha256sum -c SHA256SUMS.txt)
           version=$(node -p "require('./package.json').version")
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
-          echo "file=$(cut -c67- .local/release/SHA256SUMS.txt)" >> "$GITHUB_OUTPUT"
-          echo "digest=$(sha256sum .local/release/SHA256SUMS.txt | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          {
+            echo "tag=v$version"
+            echo "file=$(cut -c67- .local/release/SHA256SUMS.txt)"
+            echo "digest=$(sha256sum .local/release/SHA256SUMS.txt | cut -d' ' -f1)"
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: .local/site
