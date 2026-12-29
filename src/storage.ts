@@ -1,3 +1,4 @@
+import { validCourse } from './domain/validation.mjs'
 import { hash32, type Course, type Practice } from './domain/model'
 
 export function signatures(ids:string[], byId:Map<string,Course>) {
@@ -24,12 +25,14 @@ export function loadPractice(store:Storage, key:string, courses:Course[], byId:M
   if(!raw) return {}
   const saved:Practice=JSON.parse(raw)
   if(!Array.isArray(saved?.enrolled)||!Array.isArray(saved.extras)) throw Error('无效的练习记录')
+  const original=saved.extras.length
+  saved.extras=saved.extras.filter(c=>validCourse(c))
   const extra=new Set(saved.extras.map(c=>c.id))
   const current=signatures(saved.enrolled,byId)
   const missing=saved.enrolled.filter(id=>!byId.has(id)&&!extra.has(id))
   const changed=saved.enrolled.filter(id=>byId.has(id)&&(uncertain||saved.signatures?.[id]!=null&&saved.signatures[id]!==current[id]))
   saved.enrolled=saved.enrolled.filter(id=>!missing.includes(id))
   saved.autoIds=saved.autoIds?.filter(id=>saved.enrolled.includes(id))
-  const notice=[missing.length&&'已移除停开的课堂 '+missing.join('、'),changed.length&&'请核对更新后的课堂 '+changed.join('、')].filter(Boolean).join('。')
+  const notice=[original!==saved.extras.length&&'部分导入课程格式无效，请重新导入',missing.length&&'已移除停开的课堂 '+missing.join('、'),changed.length&&'请核对更新后的课堂 '+changed.join('、')].filter(Boolean).join('。')
   return {saved,notice}
 }

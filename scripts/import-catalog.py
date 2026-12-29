@@ -46,9 +46,11 @@ def parse_weeks(text: str) -> list[int]:
             continue
         match = re.fullmatch(r"(\d+)\s*(?:-\s*(\d+))?\s*([单双])?", part)
         if not match:
-            continue
+            raise ValueError("教学周格式无效")
         start = int(match[1])
         end = int(match[2] or start)
+        if not 1 <= start <= end <= 53:
+            raise ValueError("教学周应在 1 至 53 之间且起止有序")
         parity = match[3]
         if parity and start % 2 != int(parity == "单"):
             start += 1
@@ -62,7 +64,9 @@ def parse_periods(digits: str) -> list[int]:
         nums = [int(digits[i : i + 2]) for i in range(0, len(digits), 2)]
         if all(1 <= n <= 12 for n in nums):
             return nums
-    return [int(digits)] if digits.isdigit() else []
+    if len(digits) == 1 and digits.isdigit() and 1 <= int(digits) <= 9:
+        return [int(digits)]
+    raise ValueError("节次应在 1 至 12 之间")
 
 
 def parse_time_place(raw: str) -> tuple[list[dict], str]:

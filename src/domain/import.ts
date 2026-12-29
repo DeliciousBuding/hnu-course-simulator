@@ -22,7 +22,7 @@ function weeksOf(text:string) {
   const values=new Set<number>();
   for (const piece of text.split(/[,，、]/)) {
     const m=piece.trim().match(/^(\d+)(?:[-~至](\d+))?([单双])?$/);
-    if (!m || +m[1] > +(m[2] || m[1]) || +(m[2] || m[1])>53) throw Error('教学周格式不正确');
+    if (!m || +m[1]<1 || +m[1] > +(m[2] || m[1]) || +(m[2] || m[1])>53) throw Error('教学周格式不正确');
     for (let n=+m[1]; n<=+(m[2]||m[1]); n++) {
       if (!m[3] || (n%2===1)===(m[3]==='单')) values.add(n);
     }
@@ -42,7 +42,9 @@ export function parseTime(text:string) {
     if (!standard && !school) throw Error('无法识别上课时间，请按“1-16周 星期二 3-4”填写');
     const day=' 一二三四五六日'.indexOf((standard?standard[2]:school![1]).replace('天','日'));
     const weeks=weeksOf(standard?standard[1]:school![3]);
+    if (school && school[2].length>1 && school[2].length%2) throw Error('节次格式不正确');
     const periods=standard ? weeksOf(standard[3]) : school![2].match(/.{1,2}/g)!.map(Number);
+    if (periods.some(p=>p<1 || p>12)) throw Error('节次应为 1 至 12');
     for (const period of periods) slots.push({day,period,weeks});
   }
   return slots;
