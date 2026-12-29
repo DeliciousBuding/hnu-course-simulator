@@ -32,7 +32,7 @@ node scripts/publish-pages.mjs data/classified.json --release
 node scripts/publish-pages.mjs data/classified.json
 ```
 
-稳定版使用 package.json 的 version 新建 v 版本标签，不覆盖既有发布。先验证 Release 的离线 HTML 和校验文件，再发布引用它的网页。日常仅更新 Pages 时保留最近稳定版号和对应学期。更换学期时先发布新的稳定版。保留学期标签作为历史快照。
+本地 HTML 保留中文名。Release 使用 `hnu-course-simulator-<学期>.html`，校验文件以此名称为准，避免 GitHub 重写附件名。稳定版使用 package.json 的 version 新建 v 版本标签，不覆盖既有发布。先验证 Release 的离线 HTML 和校验文件，再发布引用它的网页。日常仅更新 Pages 时保留最近稳定版号和对应学期。更换学期时先发布新的稳定版。保留学期标签作为历史快照。
 
 工作流通过临时密钥读取压缩清单，校验构建清单的摘要和每个产物。结束后确认无 PAGES_CATALOG_ 残留、清理部署中间产物，逐个下载线上资源核对 site.sha256。任何原始 JSON、Excel、个人课表、源映射都不得附在 Release 或提交 Git。发布版 JSON 仅通过 Pages 的内容哈希地址提供。普通 push 只运行检查。
 

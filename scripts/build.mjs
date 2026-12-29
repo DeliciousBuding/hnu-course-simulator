@@ -28,8 +28,10 @@ const buildId=sha(js).slice(0,8)
 const html=assets.get('index.html')
 const term=data?.term||html.match(/name="demo-term" content="([^"]+)"/)[1]
 const file='hnu-选课模拟器-'+term+'.html'
+// GitHub normalizes non-ASCII release asset names during upload.
+const releaseFile='hnu-course-simulator-'+term+'.html'
 const version=JSON.parse(readFileSync('package.json')).version
-const link=data?'https://github.com/DeliciousBuding/hnu-course-simulator/releases/download/v'+version+'/'+encodeURIComponent(file):'./'+file
+const link=data?'https://github.com/DeliciousBuding/hnu-course-simulator/releases/download/v'+version+'/'+releaseFile:'./'+file
 const json=JSON.stringify(data)
 const marker='<script id="catalog" type="application/json">null</script>'
 if(!html.includes(marker)) throw Error('缺少清单入口')
@@ -62,5 +64,5 @@ for(const [key,value] of files) {
   hashes.push(sha(value)+'  '+key)
 }
 writeFileSync(join(dir,'site.sha256'),hashes.sort().join('\n')+'\n')
-writeFileSync(join(dir,'SHA256SUMS.txt'),sha(offline)+'  '+file+'\n')
+writeFileSync(join(dir,'SHA256SUMS.txt'),sha(offline)+'  '+(data?releaseFile:file)+'\n')
 console.log(term,buildId,files.size,'site files',file,Buffer.byteLength(offline),'bytes')
