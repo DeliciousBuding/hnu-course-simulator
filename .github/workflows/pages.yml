@@ -11,6 +11,7 @@ on:
         type: boolean
         default: false
 permissions:
+  actions: read
   contents: write
   pages: write
   id-token: write
@@ -32,6 +33,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Verify Check for the selected commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/require-check.mjs "$GITHUB_SHA"
       - run: pnpm install --frozen-lockfile
       - name: Build the verified semester
         env:

@@ -1,4 +1,5 @@
 // Both targets share one catalog upload, one manifest and one workflow dispatch.
+import { requireCheck } from './require-check.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -17,6 +18,7 @@ const { term, courses } = JSON.parse(catalog);
 const head = git('rev-parse','HEAD');
 if (git('status','--porcelain') || gh('api','repos/{owner}/{repo}/commits/main','--jq','.sha') !== head)
   throw Error('Publish from a clean checkout matching the remote main branch');
+requireCheck(head);
 cli(process.execPath, ['scripts/check-public-hygiene.mjs']);
 cli(process.execPath, ['scripts/build.mjs','--catalog',file]);
 const manifest=readFileSync('.local/build.sha256','utf8');

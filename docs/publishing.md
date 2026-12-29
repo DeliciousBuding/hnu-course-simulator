@@ -39,6 +39,8 @@ node scripts/build.mjs --catalog data/classified.json
 pnpm run release data/classified.json
 ```
 
+本地上传前与远端读取清单前均检查目标提交在 main 上最近一次 push 的 Check 工作流及其 test 作业。缺失、未完成、跳过或失败都会停止发布。失败时修复后合入主线，或在原 Check 运行上重跑，手动新建的运行不会替代 push 检查。
+
 命令在本地构建校验基线，仅上传一次压缩清单。发布工作流在同一提交上编译一次，核对产物清单及所有文件。缺少对应版本时创建 Release，已存在时校验并复用。工作流从公开下载地址取回附件，校验通过才部署 Pages。发布中断可用同一命令重试。相同版本的附件与当前构建不一致时停止，禁止覆盖旧版本。
 
 日常只更新网页，使用 `pnpm run release data/classified.json --pages-only`。该选项要求当前版本已经存在同学期的可下载附件。切换学期需先更新版本号并发布稳定版。普通 push 只运行检查。
