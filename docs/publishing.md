@@ -28,15 +28,30 @@ node scripts/build.mjs --catalog data/classified.json
 
 发布前分别用本地 HTTP 预览和断网双击离线 HTML 验证选班、学分、选退课、导入和周课表。
 
+## 快慢工作流与发版节奏
+
+仓库只保留三条工作流（`check.yml`、`smoke.yml`、`pages.yml`），按快轨与慢轨分流，避免为小修频繁发 Release 或重复维护两套发布脚本：
+
+| 维度 | 快轨（日常更新） | 慢轨（阶段发版 / 跨平台验收） |
+|---|---|---|
+| **代码合入** | 维护者小修与文档直推 `main`；外部贡献或高风险改动走单 PR | 变更在 `main` 累积，不为小改动频繁升版本 |
+| **自动化验证** | `Check`（每次 push/PR，约 1.5 分钟）：类型、构建、单测、Chromium E2E、Python、`actionlint` | `Browser smoke`（手动触发）：Windows Chromium、Linux Firefox、macOS WebKit 跨平台验证 |
+| **线上与离线发布** | **只更网页**：`pnpm run deploy:pages data/classified.json`（不改版本号、不建新 Release，沿用当前稳定离线包） | **发布稳定版**：升 `package.json` 版本号 → 跑 `Browser smoke` → `pnpm run release data/classified.json`（新建 Release、离线包与自动更新日志，同步更新网页） |
+
+- **何时走快轨（`deploy:pages`）**：文案/样式微调、性能或重构优化、同学期课表勘误等，直接更新线上 Pages 即可。
+- **何时走慢轨（`release`）**：切换新学期（必须升版本）、攒够一批用户可见新功能，或出现需要离线用户重新下载的重要修复。
+
 ## 发布稳定版与 GitHub Pages
 
-版本号单一维护在 `package.json`。发布新稳定版时先更新版本号并提交到 `main`，确认工作区干净、本地与 `origin/main` 一致且 Check 通过，再用具备 `github-pages` 环境权限的 `gh` 账号执行：
+版本号单一维护在 `package.json`。确认工作区干净、本地与 `origin/main` 一致且 Check 通过后，使用具备 `github-pages` 环境权限的 `gh` 账号按需执行：
 
 ```sh
+# 快轨：仅更新线上网页，沿用当前稳定版离线附件（要求当前版本已有同学期附件）
+pnpm run deploy:pages data/classified.json
+
+# 慢轨：创建新版本 Release（自动附带更新日志与对比链接）并同步更新网页
 pnpm run release data/classified.json
 ```
-
-仅更新网页（要求当前版本已存在同学期离线附件）时追加 `--pages-only`；切换学期必须先升版本并发布稳定版。
 
 发布门禁与权限边界：
 
