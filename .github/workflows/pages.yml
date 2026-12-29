@@ -105,8 +105,8 @@ jobs:
             echo "$DIGEST  .local/release/SHA256SUMS.txt" | sha256sum -c -
             (cd .local/release && sha256sum -c SHA256SUMS.txt)
             if ! gh release view "$TAG" >/dev/null; then
-              gh release create "$TAG" --target "$GITHUB_SHA" --title "模拟选课中心 $TAG" \
-                --notes "下载 HTML 后可直接离线练习。离线版不发送使用统计。更新文件前请先导出已有选课记录。" \
+              gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes \
+                --notes "下载下方 HTML 即可双击离线练习（不发送统计）；更新前请先导出已有已选课。在线版：<https://deliciousbuding.github.io/hnu-course-simulator/>" \
                 ".local/release/$FILE" .local/release/SHA256SUMS.txt
             fi
           fi
