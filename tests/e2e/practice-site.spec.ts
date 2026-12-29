@@ -390,6 +390,56 @@ test('选班后保留批次和跨班主修，只有实际冲突被过滤',async 
   await expect(page.locator('#count')).toHaveText('共 32 条');
 });
 
+test('清空练习保留班级、手选批次和上限，刷新后换班按年级更新',async ({page})=>{
+  await page.goto('/hnu-course-simulator/');
+  await page.locator('#choose-class').click();
+  await page.getByRole('button',{name:'示例专业2601班'}).click();
+  await page.locator('#class-apply').click();
+  await page.locator('#round').selectOption('5a');
+  const title=await page.locator('#batch-title').innerText();
+  await page.locator('#enter').click();
+  await expect(page.locator('#enrolled button')).toHaveCount(1);
+  await page.locator('header [data-action=reset]').click();
+  await page.locator('#confirm-ok').click();
+  await expect(page.locator('#total')).toHaveText('总学分 0 / 27.5');
+  await expect(page.locator('#heading')).toHaveText(title);
+  await page.reload();
+  await expect(page.locator('#choose-class')).toHaveText('示例专业2601班');
+  await expect(page.locator('#round')).toHaveValue('5a');
+  await expect(page.locator('#entry-selected')).toBeHidden();
+  await page.locator('#choose-class').click();
+  await page.locator('#class-name').fill('2402');
+  await page.locator('#class-apply').click();
+  await expect(page.locator('#entry-limit')).toHaveValue('26.75');
+  await expect(page.locator('#round')).toHaveValue('2');
+});
+
+test('旧存档识别年级默认上限，手动上限跨刷新和换班保留',async ({page})=>{
+  await page.goto('/hnu-course-simulator/');
+  const choose=async (name:string)=>{
+    await page.locator('#choose-class').click();
+    await page.locator('#class-name').fill(name);
+    await page.locator('#class-apply').click();
+  };
+  await choose('2601');
+  await page.evaluate(()=>{
+    const key=Object.keys(localStorage).find(k=>k.endsWith(':demo'))!;
+    const saved=JSON.parse(localStorage[key]);
+    delete saved.customLimit;
+    localStorage[key]=JSON.stringify(saved);
+  });
+  await page.reload();
+  await choose('2402');
+  await expect(page.locator('#entry-limit')).toHaveValue('26.75');
+  await page.locator('[data-action=settings]').click();
+  await page.locator('#entry-limit').fill('27.5');
+  await page.getByRole('button',{name:'完成'}).click();
+  await choose('2601');
+  await page.reload();
+  await choose('2402');
+  await expect(page.locator('#entry-limit')).toHaveValue('27.5');
+});
+
 test('高数改选按班级限定课程，退课后可重新选课',async ({page})=>{
   await page.goto('/hnu-course-simulator/');
   await page.locator('#choose-class').click();
@@ -438,12 +488,49 @@ test('超级模拟查询繁忙保持列表，十分钟空闲失效可重进',asy
 });
 
 
-test('行政班下拉、搜索和键盘可用，换班只移除旧班自动预置',async ({page})=>{
-  await page.goto('/hnu-course-simulator/');
-  const select=page.locator('#class-names');
+test('手机选班可滚到末尾，输入法组词时保留列表，提交后搜索全部班级',async ({page})=>{
+  const data={term:'2026-2027-2',courses:[{
+    id:'X',code:'X',name:'示例',openClass:'测试2401-2499班',category:'专业核心',
+    credit:2,teacher:'教师',tab:'主修选课',slots:[{day:1,period:1,weeks:[1]}]
+  }]};
+  await page.route('**/sample',r=>r.fulfill({contentType:'text/html; charset=utf-8',
+    body:readFileSync('index.html','utf8').replace('type="application/json">null','type="application/json">'+JSON.stringify(data))}));
+  await page.setViewportSize({width:320,height:640});
+  await page.goto('/sample');
   await page.locator('#choose-class').click();
-  await expect(select).toBeFocused();
-  await select.selectOption('示例专业2402班');
+  const list=page.locator('#class-names'), buttons=list.locator('button');
+  const initial=await buttons.count();
+  expect(initial).toBeGreaterThan(0);
+  expect(initial).toBeLessThan(99);
+  await expect.poll(async()=>{
+    await list.evaluate(el=>el.scrollTop=el.scrollHeight);
+    return buttons.count();
+  }).toBe(99);
+  await buttons.last().click();
+  await expect(page.locator('#class-summary')).toContainText('测试2499班');
+  const search=page.locator('#class-name');
+  await search.fill('');
+  await search.evaluate((input:HTMLInputElement)=>{
+    input.value='2498';
+    input.dispatchEvent(new InputEvent('input',{isComposing:true}));
+  });
+  await expect(list).toBeVisible();
+  await search.dispatchEvent('compositionend');
+  await expect(page.locator('#class-summary')).toContainText('测试2498班');
+  await page.locator('#class-apply').click();
+  await expect(page.locator('#choose-class')).toHaveText('测试2498班');
+});
+
+test('行政班列表、搜索和键盘可用，换班只移除旧班自动预置',async ({page})=>{
+  await page.goto('/hnu-course-simulator/');
+  const search=page.locator('#class-name');
+  await page.locator('#choose-class').click();
+  await expect(search).toBeFocused();
+  await search.press('ArrowDown');
+  await expect(page.locator('#class-names button').first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('button',{name:'示例专业2402班'})).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.locator('#class-list input:checked')).toHaveCount(4);
   await page.locator('#class-apply').click();
   await page.locator('[data-action=settings]').click();
@@ -452,12 +539,12 @@ test('行政班下拉、搜索和键盘可用，换班只移除旧班自动预�
   await page.locator('#apply').click();
   await page.reload();
   await page.locator('#choose-class').click();
-  await expect(select).toHaveValue('示例专业2402班');
+  await expect(search).toHaveValue('示例专业2402班');
   await page.locator('#class-name').fill('无匹配');
-  await expect(select).toBeDisabled();
+  await expect(page.locator('#class-summary')).toContainText('没有匹配');
   await expect(page.locator('#class-apply')).toBeDisabled();
   await page.locator('#class-name').fill('２４０３');
-  await expect(select).toHaveValue('示例专业2403班');
+  await expect(page.locator('#class-summary')).toContainText('示例专业2403班');
   await expect(page.locator('#class-summary')).toContainText('移除原班自动预置的 1 个课堂');
   await page.locator('#class-apply').press('Enter');
   await page.locator('#enter').click();
@@ -471,13 +558,13 @@ test('行政班下拉、搜索和键盘可用，换班只移除旧班自动预�
 test('只设置班级不强制选课，取消换班保留批次和已选',async ({page})=>{
   await page.goto('/hnu-course-simulator/');
   await page.locator('#choose-class').click();
-  await page.locator('#class-names').selectOption('示例专业2601班');
+  await page.locator('#class-name').fill('示例专业2601班');
   await page.locator('#class-list input').uncheck();
   await page.locator('#class-apply').click();
   await expect(page.locator('#entry-selected')).toBeHidden();
   await page.locator('#round').selectOption('5a');
   await page.locator('#choose-class').click();
-  await page.locator('#class-names').selectOption('示例专业2402班');
+  await page.locator('#class-name').fill('示例专业2402班');
   await page.keyboard.press('Escape');
   await expect(page.locator('#round')).toHaveValue('5a');
   await expect(page.locator('#choose-class')).toHaveText('示例专业2601班');
@@ -506,7 +593,7 @@ test('按课号归属，跨班讲授和指导同属主修，换专业后转为�
     body:readFileSync('index.html','utf8').replace('type="application/json">null','type="application/json">'+JSON.stringify(data))}));
   await page.goto('/sample');
   await page.locator('#choose-class').click();
-  await page.locator('#class-names').selectOption('甲班2401班');
+  await page.locator('#class-name').fill('甲班2401班');
   await expect(page.locator('#class-list input')).toHaveCount(3);
   await page.locator('#class-list input').nth(1).check();
   await page.locator('#class-apply').click();
@@ -521,7 +608,7 @@ test('按课号归属，跨班讲授和指导同属主修，换专业后转为�
   await expect(ids).toHaveText(['T6']);
   await page.getByRole('button',{name:'返回轮次'}).click();
   await page.locator('#choose-class').click();
-  await page.locator('#class-names').selectOption('乙班2401班');
+  await page.locator('#class-name').fill('乙班2401班');
   await page.locator('#class-apply').click();
   await page.locator('#enter').click();
   await expect(ids).toHaveText(['T4','T5','T7']);
@@ -555,7 +642,7 @@ test('开课对象优先，预置参考必修属性，两版通选分类独立�
   }));
   await page.goto('/example');
   await page.locator('#choose-class').click();
-  await page.locator('#class-names').selectOption('甲2401班');
+  await page.locator('#class-name').fill('甲2401班');
   await expect(page.locator('#class-list input:checked')).toHaveCount(2);
   await page.locator('#class-apply').click();
   await page.locator('#enter').click();

@@ -128,9 +128,10 @@ input::placeholder,textarea::placeholder{color:var(--placeholder);opacity:1}
 #classes .section-title,#classes footer{flex:none}
 #classes footer{align-items:center;flex-wrap:wrap}
 #forget-class{margin-right:auto}
-.class-fields{display:grid;grid-template-columns:1fr 1.2fr;gap:12px}
-.class-fields label{display:grid;gap:5px;min-width:0;font-weight:600}
-.class-fields input,.class-fields select{width:100%;height:38px;font-weight:400;border-color:var(--field-line)}
+#class-name{width:100%;min-height:42px;font-size:16px;border-color:var(--field-line)}
+#class-names{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));flex:none;max-height:38dvh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:var(--radius-sm)}
+#class-names button{border:0;border-radius:0;min-height:42px;white-space:normal;text-align:left;overflow-wrap:anywhere}
+#class-names button:focus-visible{outline-offset:-2px}
 #class-list{min-height:100px;max-height:46dvh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:var(--radius-sm)}
 #class-list:empty{display:none}
 #class-list label{flex-wrap:nowrap;align-items:flex-start;gap:11px;padding:10px 12px;cursor:pointer;line-height:1.5;overflow-wrap:anywhere}
@@ -143,7 +144,6 @@ input::placeholder,textarea::placeholder{color:var(--placeholder);opacity:1}
 #class-list small{display:block;margin-top:3px;font-size:13px}
 #class-summary{font-weight:600}
 #class-summary small{display:block;font-weight:400;margin-top:3px;color:var(--warn-ink)}
-#class-names:disabled{opacity:1;color:var(--dim);background:var(--row-soft)}
 #tableDivWarp{margin:0 13px;flex:1;border:1px solid var(--line);border-radius:var(--radius-sm)}
 #overview .scroll{flex:1}
 #query-hint{position:sticky;left:0;text-align:center;color:var(--dim);padding:20px 10px;font-size:13px}
@@ -322,8 +322,6 @@ dialog button.close{border:0;color:var(--dim);padding:2px 6px;font-size:20px}
   #entry #round{font-size:16px}
   #classes footer{padding:10px;gap:6px}
   #classes footer button{padding:7px 9px;min-height:40px}
-  .class-fields{gap:8px;grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
-  .class-fields input,.class-fields select{padding-inline:6px;font-size:16px;height:42px}
   #round,#choose-class,#enter{min-height:40px}
   #workspace{grid-template-rows:minmax(665px,90vh) auto;grid-template-rows:minmax(665px,90dvh) auto}
   #workspace.expanded{grid-template-rows:minmax(665px,calc(100vh - 56px));grid-template-rows:minmax(665px,calc(100dvh - 56px))}
@@ -547,11 +545,9 @@ SOFTWARE.
 <dialog id="classes" aria-labelledby="class-title">
   <div class="section-title"><h2 id="class-title">按班级预置</h2><button class="close" aria-label="关闭" data-action="close">×</button></div>
   <div class="content">
-    <div class="class-fields">
-      <label>搜索班级<input type="search" id="class-name" placeholder="简称或班号" autocomplete="off"></label>
-      <label>行政班<select id="class-names"></select></label>
-    </div>
-    <small>已按班级开课名单勾选课程，可按个人课表调整。时间待定的课程只计学分。</small>
+    <input type="search" id="class-name" aria-label="搜索行政班" placeholder="输入专业简称或班号" autocomplete="off">
+    <div id="class-names" role="group" aria-label="行政班"></div>
+    <small id="class-note">已按班级开课名单勾选课程，可按个人课表调整。时间待定的课程只计学分。</small>
     <div id="class-list" role="group" aria-label="核对预置课程"></div>
     <div id="class-summary" role="status"></div>
   </div>
@@ -589,7 +585,7 @@ SOFTWARE.
     <p>星期、节次和教学周都重叠时，系统判定为时间冲突。时间待定的课程不参与冲突检查。重修页显示标有重修的课堂，未设置辅修方案时辅修页为空。</p>
     <p>选班后，主修页按同专业、同年级的开课名单列课，并补充已匹配培养方案中的专业选修课。其他专业的核心课和选修课列入方案外候选。未选班时沿用清单分类。点击课程名查看考核方式和分组。讲授课和指导课需分别选择。</p>
     <p>超级模拟中，方案外课程需手动查询。排队时名额可能被选完，也可能遇到卡顿、查询超时、点击无响应或回执丢失。没看到成功提示时，先刷新结果核对。演练记录可查看每次操作的结果。</p>
-    <p>载入示例课表会替换已选课程。换班时保留手动选择和导入的课程。清空会结束倒计时并删除当前练习记录。无痕模式或禁用本地存储时，记录无法保存。</p>
+    <p>载入示例课表会替换已选课程。换班时保留手动选择和导入的课程。清空会结束倒计时，删除已选课程和练习记录，保留班级、批次和学分上限。无痕模式或禁用本地存储时，记录无法保存。</p>
   </div>
   <footer><button data-action="close" class="primary">知道了</button></footer>
 </dialog>
@@ -773,13 +769,15 @@ const storageKey = 'hnu-simulator:v1:' + term + ':' + (embedded ? hash32(JSON.st
 $('limit-note').hidden=term!=='2026-2027-2';
 const capacity = embedded?.capacity || {reference:{},estimated:{}};
 const seatVersion = hash32(JSON.stringify(capacity));
-const defaults = () => ({ enrolled:[], extras:[], remaining:{}, seatVersion, scenario:'normal', maxCredits:26.75, countdownEndsAt:0, records:[] });
+const spring=term==='2026-2027-2';
+const defaultLimit=group=>spring && gradeOf(group)===26?27.5:26.75;
+const defaults = () => ({ customLimit:false, enrolled:[], extras:[], remaining:{}, seatVersion, scenario:'normal', maxCredits:26.75, countdownEndsAt:0, records:[] });
 let state = defaults();
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
   if (saved && Array.isArray(saved.enrolled) && Array.isArray(saved.extras)) {
     state = {...state,...saved,seatVersion};
-    if (saved.customLimit==null && ![26.5,26.75].includes(saved.maxCredits)) state.customLimit=true;
+    if (saved.customLimit==null) state.customLimit=![26.5,26.75,defaultLimit(saved.group)].includes(state.maxCredits);
     if (saved.seatVersion!==seatVersion) state.remaining={};
     if (saved.seatVersion==null && saved.maxCredits===26.5 && term==='2026-2027-2') state.maxCredits=26.75;
   }
@@ -874,7 +872,6 @@ const classNames=new Map();
 function classKey(value) {
   return value.normalize('NFKC').toLowerCase().replace(/\s/g,'').replace(/班$/,'');
 }
-const spring=term==='2026-2027-2';
 const rounds=[
   ['free','自由练习','全天开放'],
   ['1','第一批 · 2022 级五年制、2023 级等','12月27日', [22,23]],
@@ -1209,14 +1206,15 @@ let tab = labels[0], page = 1, query = new URLSearchParams();
 let inFlight = null, unconfirmed = false;
 function stats() {
   const count = new Set(state.enrolled.map(id=>findCourse(id).code)).size;
-  const summary = '已选 ' + count + ' 门 · ' + creditTotal() + ' 学分';
+  const credits=creditTotal();
+  const summary = '已选 ' + count + ' 门 · ' + credits + ' 学分';
   $('stats').textContent = summary;
   $('entry-selected').hidden = !state.enrolled.length;
   $('entry-selected').textContent = summary;
   const [name,help,brief] = modes[state.scenario];
   $('scenario-help').textContent = brief || name+' · '+help;
   const unscheduled=state.enrolled.filter(id=>!findCourse(id).slots.length).length;
-  $('total').textContent = '已选课程（总学分 ' + creditTotal() + '）'+(unscheduled?' · '+unscheduled+' 个课堂时间待定':'');
+  $('total').textContent = '总学分 ' + credits + ' / ' + state.maxCredits+(unscheduled?' · '+unscheduled+' 个课堂时间待定':'');
   $('entry-mode').value = state.scenario;
   $('mode-name').textContent = modes[state.scenario][0];
   $('entry-limit').value = state.maxCredits;
@@ -1430,7 +1428,7 @@ function decline(c,report=false) {
   }
   if (state.scenario==='credit-cap' || creditTotal([...state.enrolled,c.id])>state.maxCredits) {
     if (report) usage.count('creditCap');
-    return '超过当前学分上限。';
+    return '超过当前学分上限（'+state.maxCredits+' 学分）。';
   }
   return '';
 }
@@ -1546,32 +1544,70 @@ function indexClasses() {
     classNames.set(classKey(name),name);
   }
 }
+const classSearch=$('class-name'), classOptions=$('class-names');
+let previewGroup='', classMatches=[];
 function openClasses() {
   if (pending()) return;
-  $('class-name').value='';
+  classSearch.value=state.group||'';
   $('forget-class').hidden=!state.group;
-  filterClasses(state.group);
+  filterClasses();
   $('classes').showModal();
-  $('class-names').focus();
+  classSearch.focus();
+  classSearch.select();
 }
-function filterClasses(selected) {
-  const key=classKey($('class-name').value);
-  const select=$('class-names');
-  const matches=[];
-  for (const [k,name] of classNames) if (k.includes(key)) matches.push(name);
-  const hint=matches.length?'请选择（'+matches.length+'）':'无匹配班级';
-  select.replaceChildren(new Option(hint,''),...matches.map(name=>new Option(name,name)));
-  select.disabled=!matches.length;
-  select.value=selected||classNames.get(key)||(matches.length===1?matches[0]:'');
+function appendClasses() {
+  const start=classOptions.childElementCount;
+  for (const name of classMatches.slice(start,start+36)) classOptions.append(element('button',name));
+}
+classOptions.onscroll=()=>{
+  if (classOptions.scrollHeight-classOptions.scrollTop-classOptions.clientHeight<160) appendClasses();
+};
+classOptions.onclick=e=>{
+  if (e.target.tagName!=='BUTTON') return;
+  classSearch.value=e.target.textContent;
+  filterClasses();
+  $('class-apply').focus({preventScroll:true});
+};
+classOptions.onkeydown=e=>{
+  const button=e.target;
+  if (e.key==='ArrowDown' || e.key==='ArrowUp') {
+    e.preventDefault();
+    if (e.key==='ArrowUp') (button.previousElementSibling||classSearch).focus();
+    else button.nextElementSibling?.focus();
+  }
+};
+classSearch.onkeydown=e=>{
+  if (e.isComposing) return;
+  if (e.key==='Escape') {
+    e.preventDefault();
+    $('classes').close();
+    return;
+  }
+  if (!classOptions.firstChild) return;
+  if (e.key==='ArrowDown' || e.key==='Enter') {
+    e.preventDefault();
+    classOptions.firstChild.focus();
+  }
+};
+function filterClasses() {
+  const key=classKey(classSearch.value);
+  classMatches=[];
+  for (const [k,name] of classNames) if (k.includes(key)) classMatches.push(name);
+  previewGroup=classNames.get(key)||(classMatches.length===1?classMatches[0]:'');
+  classOptions.replaceChildren();
+  classOptions.scrollTop=0;
+  classOptions.hidden=!!previewGroup || !classMatches.length;
+  if (!classOptions.hidden) appendClasses();
+  $('class-note').hidden=!previewGroup;
   showClass();
 }
 function replacedPresets() {
-  const group=$('class-names').value;
+  const group=previewGroup;
   if (!group || group===state.group) return [];
   return (state.autoIds||[]).filter(id=>!classCourses.get(group).has(findCourse(id)));
 }
 function showClass() {
-  const name=$('class-names').value;
+  const name=previewGroup;
   const plan=planFor(name);
   const rows=[...(classCourses.get(name)||[])].filter(c=>courseTab(c,plan)===labels[0]);
   const list=$('class-list');
@@ -1617,7 +1653,7 @@ function summarizeClass() {
     if (other) warnings.push(c.name+'与'+other.name+'冲突');
     all.push(c);
   }
-  const group=$('class-names').value;
+  const group=previewGroup;
   for (const c of add) {
     const note=componentNote(c,all);
     if (note && !warnings.includes(c.name+'：'+note)) warnings.push(c.name+'：'+note);
@@ -1625,24 +1661,23 @@ function summarizeClass() {
   if (removed.length) warnings.unshift('换班将移除原班自动预置的 '+removed.length+' 个课堂，保留手动选课和导入记录');
   else if (state.group && state.group!==group && state.enrolled.length) warnings.unshift('已有课堂将保留，请留意分组');
   const total=creditTotal(all.map(c=>c.id));
-  const grade=gradeOf(group);
-  const limit=spring && !state.customLimit?(grade===26?27.5:26.75):state.maxCredits;
+  const limit=state.customLimit?state.maxCredits:defaultLimit(group);
   if (total>limit) warnings.push('超过学分上限');
   const summary=$('class-summary');
-  summary.textContent=group ? '共 '+$('class-list').childElementCount+' 个课堂，新增 '+add.length+' 个，合计 '+total+' 学分' :
-    $('class-names').disabled?'没有匹配的班级，请换个关键词或直接导入课表。':'可按专业简称或班号搜索。';
+  summary.textContent=group ? group+' · 共 '+$('class-list').childElementCount+' 个课堂，新增 '+add.length+' 个，合计 '+total+' 学分' :
+    classMatches.length?'共 '+classMatches.length+' 个班级':'没有匹配的班级，请换个关键词。';
   if (group && !$('class-list').childElementCount) warnings.push('没有可预置的主修课堂，可继续匹配班级和批次。');
   if (group && warnings.length) summary.append(element('small',warnings.join('；')));
   $('class-apply').disabled=!group;
   $('class-apply').textContent=removed.length?'确认换班':add.length?'合并已选':'使用此班级';
 }
-$('class-name').oninput=()=>filterClasses();
-$('class-names').onchange=showClass;
+classSearch.oninput=e=>{ if (!e.isComposing) filterClasses(); };
+classSearch.addEventListener('compositionend',filterClasses);
 $('class-list').onchange=summarizeClass;
 $('class-apply').onclick=()=>{
   if (pending()) return;
   const add=classSelection();
-  const name=$('class-names').value;
+  const name=previewGroup;
   if (!classCourses.has(name)) return;
   const removed=replacedPresets();
   state.enrolled=state.enrolled.filter(id=>!removed.includes(id));
@@ -1663,7 +1698,7 @@ function setGroup(group) {
   state.group=group;
   const grade=gradeOf(group);
   if (changed) state.round=spring && grade ? rounds.find(r=>r[3]?.includes(grade))?.[0] : 'free';
-  if (spring && !state.customLimit) state.maxCredits=grade===26?27.5:26.75;
+  if (!state.customLimit) state.maxCredits=defaultLimit(group);
   setupRounds(); setTab(labels[0]); save();
   if (!$('workspace').hidden) $('heading').textContent=$('batch-title').textContent;
 }
@@ -1910,11 +1945,12 @@ function showLog() {
   $('log').showModal();
 }
 function reset() {
-  confirmAction('清空练习','确定清空本轮的已选课程、导入记录、倒计时和演练记录吗？',()=>{
+  confirmAction('清空练习','清空已选课程、导入和演练记录，并结束倒计时？班级、批次和学分上限将保留。',()=>{
     inFlight=null; unconfirmed=false; searchNumber++;
     $('workspace').classList.remove('syncing');
-    state={...defaults(),scenario:state.scenario,...(state.customLimit?{maxCredits:state.maxCredits,customLimit:true}:{})};
-    setupRounds(); setTab(tab); $('heading').textContent=title;
+    const {scenario,group,round,maxCredits,customLimit}=state;
+    state={...defaults(),scenario,group,round,maxCredits,customLimit};
+    setupRounds(); setTab(tab); $('heading').textContent=$('batch-title').textContent;
     $('lock-entry').checked=false;
     $('countdown').hidden=true;
     $('import-text').value=''; $('import-file').value=''; invalidatePreview();
