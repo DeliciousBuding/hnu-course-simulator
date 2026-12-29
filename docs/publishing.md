@@ -1,6 +1,6 @@
 # 发布学期清单与运维说明
 
-日常开发与测试仅使用合成示例，按 [贡献指南](CONTRIBUTING.md#本地验证) 验证。以下步骤供获准发布学期清单的维护者使用。
+日常开发与测试仅使用合成示例，按 [贡献指南](../CONTRIBUTING.md#本地验证) 验证。以下步骤供获准发布学期清单的维护者使用。
 
 ## 生成网页版和离线版
 
@@ -20,7 +20,7 @@ node scripts/build.mjs --catalog data/classified.json
 
 ## 一次构建，两份产物
 
-先通过 [本地验证](CONTRIBUTING.md#本地验证)。示例构建写入 `dist/`；指定 `--catalog` 后，单次 Vite 编译将两份产物写入 Git 忽略的 `.local/`：
+先通过 [本地验证](../CONTRIBUTING.md#本地验证)。示例构建写入 `dist/`；指定 `--catalog` 后，单次 Vite 编译将两份产物写入 Git 忽略的 `.local/`：
 
 - `site/`：Pages 入口、JS/CSS 和带内容哈希的学期 JSON。
 - `release/`：内嵌同份代码、样式和数据的单文件离线 HTML（英文文件名，避免 GitHub 重写）与 `SHA256SUMS.txt`。
