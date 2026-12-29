@@ -25,8 +25,12 @@ test('Pages 子路径下载的单文件与站点完全一致', async ({page}) =>
 
 test('三种场景入口、六个分类、翻页、筛选和重置', async ({page}) => {
   await enter(page);
+  const table=page.locator('#tableDivWarp');
+  await table.evaluate(el=>el.scrollTop=el.scrollHeight);
+  expect(await table.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
   await page.locator('#next').click();
   await expect(page.locator('#candidates tr')).toHaveCount(20);
+  expect(await table.evaluate(el=>el.scrollTop)).toBe(0);
   await page.locator('#prev').click();
   for (const tab of await page.getByRole('tab').all()) {
     await tab.click();
@@ -116,6 +120,59 @@ test('用户数据隔离，预置、清空和切换轮次保留正确状态',asy
   await expect(page.locator('#enrolled button')).toHaveCount(0);
 });
 
+test('排队期间可翻页，回到原页后仅目标按钮等待并在拒绝后恢复',async ({page})=>{
+  await page.clock.install();
+  await enter(page,'reject');
+  await page.clock.pauseAt(new Date(Date.now()+1000));
+  const other=page.locator('#candidates td:last-child button').nth(1);
+  const neighbor=await other.elementHandle();
+  await first(page).click();
+  expect(await neighbor!.evaluate(el=>el.isConnected)).toBe(true);
+  await expect(first(page)).toBeDisabled();
+  await page.locator('#next').click();
+  await expect(first(page)).toBeEnabled();
+  await page.locator('#prev').click();
+  await expect(first(page)).toBeDisabled();
+  await expect(other).toBeEnabled();
+  await page.clock.fastForward(2400);
+  await expect(first(page)).toBeEnabled();
+  await expect(page.locator('#message')).toContainText('排队失败');
+  await expect(page.locator('#enrolled button')).toHaveCount(0);
+});
+
+test('普通选课与热门抢课在操作当次更新筛选、已选和课表',async ({page})=>{
+  for (const mode of ['normal','rush']) {
+    await enter(page,mode);
+    const result=await page.evaluate(()=>{
+      const click=(selector:string)=>document.querySelector<HTMLButtonElement>(selector)!.click();
+      const count=(selector:string)=>document.querySelectorAll(selector).length;
+      const selected=()=>[count('#enrolled button'),count('#grid .block')];
+      click('[name=sfym]');
+      const full=count('#candidates .seat-count.full');
+      click('#candidates td:last-child button.primary');
+      const added=selected();
+      click('#enrolled button');
+      click('#confirm-ok');
+      return {full,added,dropped:selected()};
+    });
+    expect(result).toEqual({full:0,added:[1,2],dropped:[0,0]});
+  }
+});
+
+test('清空倒计时后立即恢复开抢，原截止时间不再触发提示',async ({page})=>{
+  await page.clock.install();
+  await enter(page);
+  await page.locator('#timer-start').click();
+  await page.locator('header [data-action=reset]').click();
+  await page.locator('#confirm-ok').click();
+  await expect(page.locator('#timer-start')).toBeVisible();
+  await expect(page.locator('#countdown')).toBeHidden();
+  await first(page).click();
+  await expect(page.locator('#enrolled button')).toHaveCount(1);
+  await page.clock.fastForward(11000);
+  await expect(page.locator('#message')).toBeHidden();
+});
+
 test('旧页面不会在清空后通过延迟操作重新选入',async ({page})=>{
   await enter(page,'slow');
   await first(page).click();
@@ -183,7 +240,10 @@ test('模拟余量为零时拒选且可以过滤，热门模式与正常模式�
   const initial=await seats();
   const full=initial.indexOf(0);
   expect(full).toBeGreaterThanOrEqual(0);
-  await page.locator('#candidates tr').nth(full).getByRole('button',{name:'选课',exact:true}).click();
+  const fullButton=page.locator('#candidates tr').nth(full).getByRole('button',{name:'选课',exact:true});
+  await fullButton.focus();
+  await fullButton.press('Enter');
+  await expect(fullButton).toBeFocused();
   await expect(page.locator('#message')).toContainText('模拟名额已满');
   await expect(page.locator('#enrolled button')).toHaveCount(0);
   await page.locator('[name=sfym]').check();
@@ -346,12 +406,11 @@ test('选退课局部刷新，冲突行消失并恢复，重修按标记分列',
   const count=page.locator('#count');
   await expect(count).toHaveText('共 120 条');
   await first(page).click();
-  await expect(page.locator('#loading')).toBeVisible();
-  await expect(page.locator('#loading')).toBeHidden();
+  await expect(page.locator('#enrolled button')).toHaveCount(1);
   await expect(count).not.toHaveText('共 120 条');
   await page.locator('#enrolled button').click();
   await page.locator('#confirm-ok').click();
-  await expect(page.locator('#loading')).toBeVisible();
+  await expect(page.locator('#loading')).toBeHidden();
   await expect(count).toHaveText('共 120 条');
   await page.getByRole('tab',{name:'重修选课'}).click();
   await expect(page.locator('#candidates tr')).toHaveCount(1);
@@ -378,7 +437,7 @@ test('选班后保留批次和跨班主修，只有实际冲突被过滤',async 
   await expect(page.locator('#candidates')).toContainText('示例专业2404班');
   const initial=await page.locator('#count').innerText();
   await filters.locator('[name=sfct]').uncheck();
-  await expect(page.locator('#loading')).toBeVisible();
+  await expect(page.locator('#loading')).toBeHidden();
   await expect(page.locator('#count')).toHaveText('共 6 条');
   await expect(page.locator('#candidates td.conflict:not(:empty)').first()).toBeVisible();
   await filters.locator('[type=reset]').click();
@@ -672,7 +731,7 @@ test('连续切换筛选只应用最后一次，节次配齐后刷新，重置�
   const busy=page.locator('#loading');
   const full=page.locator('[name=sfym]');
   await full.check();
-  await expect(busy).toBeVisible();
+  await expect(busy).toBeHidden();
   await full.uncheck();
   await expect(busy).toBeHidden();
   await expect(page.locator('#count')).toHaveText('共 120 条');
@@ -687,7 +746,6 @@ test('连续切换筛选只应用最后一次，节次配齐后刷新，重置�
   await expect(page.locator('#candidates tr')).toHaveCount(4);
   await full.check();
   await page.locator('#filters [type=reset]').click();
-  await page.waitForTimeout(350);
   await expect(page.locator('#count')).toHaveText('共 120 条');
   await expect(busy).toBeHidden();
 });

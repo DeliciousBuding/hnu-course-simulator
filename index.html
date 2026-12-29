@@ -887,6 +887,7 @@ function isMath(c) { return /^高等数学(?:[ABC]Ⅱ|D)$/.test(c.name); }
 function mathRound() { return spring && state.round==='math'; }
 function setupRounds() {
   currentPlan=planFor(state.group);
+  tabCourses.clear();
   const grade=gradeOf(state.group);
   const select=$('round');
   select.replaceChildren();
@@ -1125,8 +1126,10 @@ function fmtRuns(nums) {
   return out.join(',');
 }
 
+const slotText=new WeakMap();
 function fmtSksj(slots) {
-  if (!slots || !slots.length) return '';
+  if (!slots?.length) return '';
+  if (slotText.has(slots)) return slotText.get(slots);
   const byDay = new Map();
   for (const s of slots) {
     if (!byDay.has(s.day)) byDay.set(s.day, []);
@@ -1144,16 +1147,21 @@ function fmtSksj(slots) {
       segs.push(`${wk}周 ${DAY_CN[day] || ''} ${fmtRuns(periods)}`);
     }
   }
-  return segs.join('\n');
+  const text=segs.join('\n');
+  slotText.set(slots,text);
+  return text;
 }
 
+// 仅复用当前班级和批次的分类，余量和冲突每次按现状筛选。
+const tabCourses=new Map();
 function coursesInTab(tabLabel) {
   if (tabLabel===labels[5]) return [];
   if (mathRound()) {
     const own=[...(classCourses.get(state.group)||[])].find(isMath);
     return tabLabel===labels[0]?courses.filter(c=>isMath(c) && (!own || c.code===own.code)):[];
   }
-  return courses.filter(c=>courseTab(c)===tabLabel);
+  if (!tabCourses.has(tabLabel)) tabCourses.set(tabLabel,courses.filter(c=>courseTab(c)===tabLabel));
+  return tabCourses.get(tabLabel);
 }
 
 function listFor(tab, q) {
@@ -1275,12 +1283,8 @@ function drawCandidates() {
 
     if (state.enrolled.includes(c.id)) action(row,'退课','danger drop-link',() => drop(c));
     else {
-      const button = action(row,'选课','primary',() => enroll(c));
-      if (inFlight?.id === c.id) {
-        button.disabled = true;
-        button.textContent = '处理中';
-        button.prepend(element('i',null,'spin'));
-      }
+      const button = action(row,'选课','primary',e=>enroll(c,e.currentTarget));
+      if (inFlight?.id===c.id) markQueued(button);
     }
     fragment.append(row);
   }
@@ -1336,24 +1340,27 @@ function drawSchedule(selected) {
     $('schedule').append(row);
   }
 }
-function drawAll() {
+function drawAll(late=false) {
   stats();
-  drawResults();
+  if ($('workspace').hidden) return;
+  drawResults(late);
   drawCandidates();
 }
 async function syncSelection(late=false) {
-  const op = {syncing:true};
-  inFlight=op;
   const table=$('tableDivWarp');
-  $('workspace').classList.add('syncing');
-  table.setAttribute('aria-busy','true');
-  await new Promise(resolve=>setTimeout(resolve,state.scenario==='super'?650+Math.random()*550:350));
-  if (inFlight!==op || !checkSession()) return;
-  inFlight=null;
-  $('workspace').classList.remove('syncing');
-  table.removeAttribute('aria-busy');
+  if (state.scenario==='super') {
+    const op = {syncing:true};
+    inFlight=op;
+    $('workspace').classList.add('syncing');
+    table.setAttribute('aria-busy','true');
+    await new Promise(resolve=>setTimeout(resolve,650+Math.random()*550));
+    if (inFlight!==op || !checkSession()) return;
+    inFlight=null;
+    $('workspace').classList.remove('syncing');
+    table.removeAttribute('aria-busy');
+  }
   const {scrollLeft,scrollTop}=table;
-  stats(); drawResults(late); drawCandidates();
+  drawAll(late);
   table.scrollTo(scrollLeft,scrollTop);
 }
 function resetQuery() {
@@ -1396,7 +1403,8 @@ function mode(name) {
   if (!$('workspace').hidden && name==='super' && !owner) startSession();
   if (name!=='super') owner='';
   state.scenario=name;
-  setupRounds(); save(); stats(); resetQuery();
+  setupRounds(); save(); stats();
+  if (!$('workspace').hidden) resetQuery();
 }
 function setLimit(input) {
   const max = Number(input.value);
@@ -1437,7 +1445,11 @@ function outcome() {
   const r = Math.random();
   return r<.15?'silent':r<.32?'reject':r<.46?'lost':r<.6?'receipt':r<.76?'contested':r<.85?'slow':r<.93?'late-grid':'normal';
 }
-async function enroll(c) {
+function markQueued(button) {
+  button.disabled=true;
+  button.replaceChildren(element('i',null,'spin'),'处理中');
+}
+async function enroll(c,button) {
   if (pending()) return;
   if ($('filters').querySelector('[type=submit]').disabled) return;
   const fault = state.countdownEndsAt>Date.now() ? 'normal' : outcome();
@@ -1452,17 +1464,19 @@ async function enroll(c) {
   if (delay) {
     const op = {id:c.id};
     inFlight = op;
-    drawCandidates();
+    markQueued(button);
     await new Promise(resolve => setTimeout(resolve,delay));
     if (inFlight!==op || !checkSession()) return;
     inFlight=null;
+    // 排队期间可以翻页，原按钮可能已被替换。
+    const queued=$('candidates').querySelector('button.primary:disabled');
+    if (queued) { queued.disabled=false; queued.textContent='选课'; }
   }
   usage.count('attempts');
   if (fault==='lost' || fault==='receipt') usage.count('timeouts');
   if (fault==='lost') {
     record(prefix+' · 请求丢失，未选入');
     unconfirmed=state;
-    drawCandidates();
     notify('请求超时，选课结果未知。请点击「刷新结果」。','error');
     return;
   }
@@ -1470,7 +1484,7 @@ async function enroll(c) {
     state.remaining[c.id]=0;
     usage.count('contested');
     record(prefix+' · 排队期间剩余名额被其他模拟学生选完');
-    drawAll();
+    drawCandidates();
     notify('排队期间名额已被选完，本次未选入。可重新查询其他课堂。','error');
     return;
   }
@@ -1487,8 +1501,6 @@ async function enroll(c) {
     unconfirmed=state;
     before.records=state.records;
     state=before;
-    const button = $('candidates').querySelector('button:disabled');
-    if (button) { button.disabled=false; button.textContent='选课'; }
     notify('请求超时，选课结果未知。请点击「刷新结果」。','error');
     return;
   }
@@ -1498,7 +1510,8 @@ async function enroll(c) {
     notify('选课成功，正在更新课表。','success');
     return;
   }
-  if (error) drawAll(); else syncSelection();
+  if (!error) syncSelection();
+  else if (competitive()) drawCandidates();
   const note=error?'':componentNote(c,state.enrolled.map(findCourse));
   notify(error?'选课失败，'+error:['选课成功',note].filter(Boolean).join('，'),error?'error':'success');
 }
@@ -1691,7 +1704,7 @@ $('class-apply').onclick=()=>{
   record('按班级预置 '+add.length+' 个课堂'+(removed.length?'，移除原班 '+removed.length+' 个课堂':''));
   $('classes').close();
   for (const id of ['settings','import']) if ($(id).open) $(id).close();
-  drawAll(); notify(add.length?'已合并 '+add.length+' 个课堂':'已设置班级','success');
+  notify(add.length?'已合并 '+add.length+' 个课堂':'已设置班级','success');
 };
 function setGroup(group) {
   const changed=state.group!==group;
@@ -1699,15 +1712,19 @@ function setGroup(group) {
   const grade=gradeOf(group);
   if (changed) state.round=spring && grade ? rounds.find(r=>r[3]?.includes(grade))?.[0] : 'free';
   if (!state.customLimit) state.maxCredits=defaultLimit(group);
-  setupRounds(); setTab(labels[0]); save();
-  if (!$('workspace').hidden) $('heading').textContent=$('batch-title').textContent;
+  setupRounds(); stats();
+  if (!$('workspace').hidden) {
+    $('heading').textContent=$('batch-title').textContent;
+    setTab(labels[0]);
+    drawResults();
+  }
 }
 $('forget-class').onclick=()=>{
   if (pending()) return;
   state.autoIds=[];
   setGroup('');
   $('classes').close();
-  drawAll(); notify('已解除班级，保留已选课程。');
+  save(); notify('已解除班级，保留已选课程。');
 };
 function preset() {
   if (pending()) return;
@@ -1732,12 +1749,16 @@ function countdown() {
   state.countdownEndsAt=Date.now()+10000;
   save(); tick();
 }
+let countdownTimer;
 function tick() {
+  clearTimeout(countdownTimer);
+  if (document.hidden || $('workspace').hidden) return;
   const left=state.countdownEndsAt-Date.now();
   if ($('timer-start').hidden!==(left>0)) $('timer-start').hidden=left>0;
   if (left>0) {
     $('countdown').hidden=false;
     $('countdown').textContent=(left/1000).toFixed(1)+'s';
+    countdownTimer=setTimeout(tick,Math.min(left,100));
   } else if (!$('countdown').hidden) {
     $('countdown').hidden=true;
     notify('选课通道已开放！','success');
@@ -1953,6 +1974,7 @@ function reset() {
     setupRounds(); setTab(tab); $('heading').textContent=$('batch-title').textContent;
     $('lock-entry').checked=false;
     $('countdown').hidden=true;
+    tick();
     $('import-text').value=''; $('import-file').value=''; invalidatePreview();
     save(); stats(); drawResults(); notify('已清空本轮练习');
   });
@@ -1983,7 +2005,8 @@ async function enter() {
   $('heading').textContent=$('batch-title').textContent;
   $('workspace').classList.remove('expanded'); $('expand').textContent='展开';
   if ($('lock-entry').checked) { countdown(); $('lock-entry').checked=false; }
-  setTab(labels[0]); drawAll(); tick(); window.scrollTo(0,0);
+  else tick();
+  setTab(labels[0]); stats(); drawResults(); window.scrollTo(0,0);
 }
 function back() {
   if (pending()) return;
@@ -1992,6 +2015,8 @@ function back() {
   owner='';
   document.body.classList.remove('practicing');
   $('entry').hidden=false; $('workspace').hidden=true;
+  clearTimeout(countdownTimer);
+  $('countdown').hidden=true;
   $('heading').textContent='湖南大学模拟选课中心';
   if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
   stats();
@@ -2093,12 +2118,12 @@ async function searchCourses(auto) {
     return;
   }
   const peak=state.scenario==='super';
-  if (auto || peak) {
+  if (peak) {
     const button=filters.querySelector('[type=submit]');
     button.disabled=true;
     button.replaceChildren(element('i',null,'spin'),'查询中');
     $('tableDivWarp').setAttribute('aria-busy','true');
-    await new Promise(r=>setTimeout(r,peak?500+Math.floor(Math.random()*1400):240));
+    await new Promise(r=>setTimeout(r,500+Math.floor(Math.random()*1400)));
     if (ticket!==searchNumber || !checkSession()) return;
     finishSearch();
     if (inFlight || unconfirmed) return;
@@ -2119,13 +2144,20 @@ async function searchCourses(auto) {
       return;
     }
   }
-  query=q; page=1; $('tableDivWarp').scrollTo(0,0); drawCandidates();
+  $('tableDivWarp').scrollTo(0,0);
+  if (state.scenario==='normal' && page===1 && query?.toString()===q.toString()) return;
+  query=q; page=1; drawCandidates();
 }
 filters.querySelector('[type=reset]').onclick=e=>{ e.preventDefault(); resetQuery(); };
-$('prev').onclick=()=>{ page--; drawCandidates(); $('tableDivWarp').scrollTop=0; };
-$('next').onclick=()=>{ page++; drawCandidates(); $('tableDivWarp').scrollTop=0; };
-$('size').onchange=()=>{ page=1; drawCandidates(); };
-$('pageNumber').onchange=e=>{ page=Math.trunc(+e.target.value)||1; drawCandidates(); };
+function goToPage(number) {
+  page=number;
+  $('tableDivWarp').scrollTop=0;
+  drawCandidates();
+}
+$('prev').onclick=()=>goToPage(page-1);
+$('next').onclick=()=>goToPage(page+1);
+$('size').onchange=()=>goToPage(1);
+$('pageNumber').onchange=e=>goToPage(Math.trunc(+e.target.value)||1);
 $('term').textContent=term;
 indexClasses();
 if (state.group && !classCourses.has(state.group)) state.group='';
@@ -2135,8 +2167,8 @@ $('source-note').textContent=embedded?'练习结果保存在当前浏览器。':
 $('download').hidden=location.protocol==='file:';
 $('download').href=location.href.split('#')[0];
 $('download').download='hnu-选课模拟器-'+term+'.html';
-stats(); tick();
-setInterval(tick,100);
+stats();
+document.addEventListener('visibilitychange',tick);
 setInterval(rushTick,2200);
 setInterval(()=>{ if (owner && !expired) checkSession(); },1000);
 </script>
