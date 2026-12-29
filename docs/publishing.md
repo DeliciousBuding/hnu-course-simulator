@@ -7,7 +7,7 @@
 原始 Excel 和转换后的 JSON 放在被 Git 忽略的 `data/`。每个学期单独命名。先检查是否含个人选课记录、学号、联系方式、私有链接或无关备注。
 
 ```sh
-python -m pip install pandas xlrd openpyxl
+python -m pip install -r requirements.txt
 python scripts/import-catalog.py data/课程清单.xls --capacity data/容量汇总.xlsx --term 2026-2027-2 --out data/2026-2027-2.json
 python scripts/attach-curriculum.py data/2026-2027-2.json data/curriculum data/classified.json --source data/课程清单.xls --summary data/容量汇总.xlsx
 node scripts/build.mjs --catalog data/classified.json

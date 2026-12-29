@@ -19,14 +19,14 @@ pnpm exec playwright install chromium
 pnpm run test:e2e
 ```
 
-测试默认使用 Playwright 配套的 Chromium。如需在浏览器通过 HTTP 调试，运行 `pnpm run preview` 并访问 `http://127.0.0.1:4173/`。
+测试默认使用 Playwright 配套的 Chromium。Check 并行运行前端检查、Chromium 端到端测试和 Python 测试，统一由 test 汇总。浏览器失败时保留合成数据的报告与 trace 三天。可手动运行 Browser smoke 验证 Windows Chromium、Linux Firefox、macOS WebKit 的离线选退课、导入与窄屏菜单。窗口尺寸测试不代表手机真机。如需在浏览器通过 HTTP 调试，运行 `pnpm run preview` 并访问 `http://127.0.0.1:4173/`。
 
 `pnpm build` 同时生成 `dist/site/` 网页和 `dist/release/` 离线包。两者共用源码和课程规则，维护者发布见[发布说明](docs/publishing.md)。
 
 修改 Excel 导入器时额外运行以下命令。
 
 ```sh
-python -m pip install pandas xlrd openpyxl
+python -m pip install -r requirements.txt
 python -B -m unittest discover -s tests -p "test_*.py"
 ```
 

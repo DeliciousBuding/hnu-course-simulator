@@ -6,10 +6,11 @@ export default defineConfig({
   fullyParallel: true,
   workers: 3,
   retries: 0,
-  reporter: 'line',
+  reporter: process.env.CI ? [['line'],['html',{open:'never'}]] : 'line',
   use: {
     baseURL: 'http://127.0.0.1:4173',
     headless: true,
+    trace: process.env.CI ? 'retain-on-failure' : 'off',
     launchOptions:{ executablePath:process.env.PW_LOCAL_BROWSER },
   },
   webServer: {
