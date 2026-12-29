@@ -13,8 +13,8 @@ export function start(embedded:Catalog|null,usage:ReturnType<typeof initUsage>) 
 
 
 const modes:Record<string,string[]> = {
-  normal: ['正常选课', '按课堂容量和已选人数计算余量。缺少容量时，按同类课堂估算或随机生成。', '余量只随你的选课和退课变化。'],
-  rush: ['热门抢课', '其他同学会随时选课或退课。点击「查询」更新余量。', '热门课堂名额随时变化，点击「查询」查看余量。'],
+  normal: ['正常选课', '按参考容量和已选人数计算余量。缺少参考容量的课堂保留练习名额。', '余量只随你的选课和退课变化。'],
+  rush: ['热门抢课', '其他同学会随时选课或退课。点击「查询」更新余量。', '有余量的课堂开局剩 1–3 个名额，点击「查询」查看变化。'],
   super: ['超级模拟', '方案外课程需先查询。提交超时后，点击「刷新结果」核对课表。连续 10 分钟未操作或在另一窗口进入此模式，当前会话将结束。', '模拟选课高峰期的排队、卡顿、丢包和名额竞争。'],
   slow: ['高峰卡顿', '提交后等待 1.5 秒显示结果。'],
   silent: ['点击无响应', '点击后页面无变化，课程未选入。可在演练记录中查看操作。'],
@@ -33,7 +33,7 @@ const byId = new Map(courses.map(c => [c.id,c]));
 const storageKey = 'hnu-simulator:v2:' + term + (embedded ? '' : ':demo');
 $('limit-note').hidden=term!=='2026-2027-2';
 const capacity = embedded?.capacity || {reference:{},estimated:{}};
-const seatVersion = hash32(JSON.stringify(capacity));
+const seatVersion = hash32('seats-v2:'+JSON.stringify(capacity));
 const spring=term==='2026-2027-2';
 const defaultLimit=(group?:string)=>spring && gradeOf(group)===26?27.5:26.75;
 const defaults = ():Practice => ({ customLimit:false, enrolled:[], extras:[], remaining:{}, seatVersion, scenario:'normal', maxCredits:26.75, countdownEndsAt:0, records:[] });
@@ -194,9 +194,10 @@ function capacityOf(c:Course) {
 }
 function baseSeats(c:Course) {
   const limit = capacityOf(c);
-  if (limit != null) return Math.max(0,limit-(c.enrolled??0));
+  // 估算容量不能证明已满，缺少参考容量时至少留一个练习名额。
+  if (limit != null) return Math.max(capacity.reference[c.id]!=null?0:1,limit-(c.enrolled??0));
   const h = hash32(c.id) % 100;
-  return h < 18 ? 0 : h < 34 ? (h % 3) + 1 : (h % 35) + 4;
+  return h < 34 ? (h % 3) + 1 : (h % 35) + 4;
 }
 function competitive() {
   return state.scenario==='rush' || state.scenario==='super';
@@ -204,8 +205,7 @@ function competitive() {
 function seedRemaining(c:Course) {
   const base=baseSeats(c);
   if (!competitive() || !base) return base;
-  const demand=hash32('rush:'+c.id)%100;
-  return demand<35 ? Math.min(base,1+demand%3) : 0;
+  return Math.min(base,1+hash32('rush:'+c.id)%3);
 }
 function courseInfo(c:Course) {
   const m=details(c);
@@ -238,7 +238,8 @@ function seatInfo(c:Course,shown:number) {
   const limit=capacityOf(c);
   const source=limit==null ? '缺少容量参考，余量由模拟器生成。'
     : (capacity.reference[c.id]!=null ? '汇总表参考容量 ' : '同类课堂估算容量 ')+limit+' 人，参考已选 '+c.enrolled+' 人。'
-      +((c.enrolled??0)>limit?'已选超过容量，基础余量按 0 计算。':'');
+      +(capacity.reference[c.id]==null && (c.enrolled??0)>=limit?'估算余量不足，保留 1 个练习名额。':
+        (c.enrolled??0)>limit?'已选超过容量，基础余量按 0 计算。':'');
   const lines=[source,'基础余量 '+baseSeats(c)+' 人'];
   if (competitive()) lines.push('模拟竞争后开局 '+seedRemaining(c)+' 人');
   lines.push('本次查询显示 '+shown+' 人');
@@ -291,7 +292,6 @@ function listFor(tab:string, q:URLSearchParams) {
   const skxq = q.get('skxq') ?? '';
   const skjc = q.get('skjc') ?? '';
   const endJc = q.get('endJc') ?? '';
-  const sfym = q.get('sfym') === 'true';
   const sfct = q.get('sfct') === 'true';
 
   if (kcxx) {
@@ -312,7 +312,6 @@ function listFor(tab:string, q:URLSearchParams) {
       (!skxq || s.day === Number(skxq)) && (!skjc || s.period >= Number(skjc)) && (!endJc || s.period <= Number(endJc))
     ));
   }
-  if (sfym) items = items.filter((c) => remainOf(c) > 0);
   const conflictMode = state.scenario === 'conflict';
   if (sfct) items = items.filter((c) => !conflictName(c));
   if (conflictMode && !sfct) {
@@ -352,7 +351,10 @@ function drawCandidates() {
   $('size').disabled=waiting;
   $('pageNumber').disabled=waiting;
   $('pageNumber').parentElement!.hidden=waiting;
-  const rows = waiting ? [] : listFor(tab,query!);
+  const matches = query ? listFor(tab,query) : [];
+  const rows = query?.has('sfym') ? matches.filter(c=>remainOf(c)>0) : matches;
+  const hidden=matches.length-rows.length;
+  $('capacity-note').textContent=hidden?'已隐藏 '+hidden+' 个已满课堂，取消「过滤已满课程」可查看。':'点击模拟余量可查看名额来源。';
   const size = +$('size').value, pages = Math.max(1,Math.ceil(rows.length/size));
   page = Math.max(1,Math.min(page,pages));
   $('count').textContent = waiting ? '等待查询' : '共 ' + rows.length.toLocaleString('en-US') + ' 条';
@@ -403,7 +405,7 @@ function resetQuery() {
   form.reset();
   form.querySelector<HTMLInputElement>('[name=sfct]')!.checked = state.scenario !== 'conflict';
   finishSearch();
-  query = state.scenario==='super' && tab===labels[3] ? null : readFilters();
+  query = tab===labels[3] ? null : readFilters();
   page=1;
   $('tableDivWarp').scrollTo(0,0);
   drawCandidates();
@@ -781,7 +783,7 @@ function rushTick() {
   for (let i=0;i<6;i++) {
     const c=courses[Math.floor(Math.random()*courses.length)];
     if (!c || c.id===inFlight?.id || state.enrolled.includes(c.id)) continue;
-    const limit=capacityOf(c);
+    const limit=capacity.reference[c.id];
     if (limit!=null && (limit===0 || limit<(c.enrolled??0))) continue;
     const n=remainOf(c);
     state.remaining[c.id] = n ? n-1 : Math.random()<.35 ? 1 : 0;
@@ -918,7 +920,8 @@ async function enter() {
     try {
       const latest=loadPractice(localStorage,storageKey,courses,byId).saved;
       if (latest?.scenario==='super') {
-        state={...defaults(),...latest};
+        state={...defaults(),...latest,seatVersion};
+        if (latest.seatVersion!==seatVersion) state.remaining={};
         setupRounds();
       }
     } catch {}
@@ -1064,9 +1067,10 @@ async function searchCourses(auto:boolean) {
     if (!auto || (start && end && +start>+end)) notify('请选择星期及完整的起止节次。','error');
     return;
   }
-  if (state.scenario==='super' && tab===labels[3] &&
-      !['kcxx','skls','skxq','skjc','endJc','sfym'].some(k=>q.get(k)?.trim()) && q.has('sfct')) {
-    resetQuery();
+  if (tab===labels[3] && !['kcxx','skls','skxq'].some(k=>q.get(k)?.trim())) {
+    finishSearch();
+    query=null; page=1;
+    drawCandidates();
     if (!auto) filters.querySelector<HTMLInputElement>('[name=kcxx]')!.focus();
     return;
   }

@@ -210,7 +210,7 @@ test('交互只记录固定耗时档位，迁移写入后只报告一次',async(
   for(let i=0;i<2;i++){
     await page.goto(site)
     await page.locator('#enter').click()
-    await page.locator('[name=sfym]').check()
+    await page.locator('[name=sfym]').uncheck()
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
     await page.locator('[data-action=back]').click()
     await expect.poll(()=>writes.filter(v=>v.normal).length).toBe(i+1)

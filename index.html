@@ -107,10 +107,10 @@ SOFTWARE.
       </div>
       <div class="split">
         <div class="row">
-          <label><input name="sfym" type="checkbox" value="true">过滤已满课程</label>
+          <label><input name="sfym" type="checkbox" value="true" checked>过滤已满课程</label>
           <label><input name="sfct" type="checkbox" value="true" checked>过滤冲突课程</label>
           <label class="muted" title="当前没有个人选课资格数据，限选过滤暂不可用"><input type="checkbox" disabled>过滤限选课程（暂不可用）</label>
-          <small id="capacity-note">余量为 0 表示该课堂暂无模拟名额，点击数字查看来源。</small>
+          <small id="capacity-note">点击模拟余量可查看名额来源。</small>
         </div>
         <button type="button" data-action="rules">选课规则</button>
       </div>
@@ -121,7 +121,7 @@ SOFTWARE.
         <thead><tr><th>通知单编号</th><th>课程编号</th><th>课程名称</th><th>上课班级</th><th>课程备注</th><th>学分</th><th>上课教师</th><th>上课时间</th><th>上课地点</th><th>上课校区</th><th>时间冲突</th><th aria-describedby="capacity-note">模拟余量</th><th>操作</th></tr></thead>
         <tbody id="candidates"></tbody>
       </table>
-      <p id="query-hint" role="status" hidden>请选择筛选条件，或输入课程、教师后按回车查询。</p>
+      <p id="query-hint" role="status" hidden>请输入课程编号、名称或上课教师后查询，也可选择星期。</p>
     </div>
     <div id="loading" role="status"><span>正在加载中...</span></div>
     </div>
@@ -196,10 +196,10 @@ SOFTWARE.
   <div class="section-title"><h2>模拟选课规则</h2><button class="close" aria-label="关闭" data-action="close">×</button></div>
   <div class="content">
     <p>选课和退选只更新本机课表。正式选课请前往学校教务系统。</p>
-    <p>有参考容量的课堂按容量减已选人数计算，最低为 0。缺失容量时按同类课堂估算，样本不足时模拟生成。热门抢课和超级模拟还会模拟其他同学选课和退选。点击余量数字可以查看来源。选课还会检查时段冲突和学分上限，同一课程编码按最高学分计一次。</p>
+    <p>有参考容量的课堂按容量减已选人数计算，最低为 0。缺少参考容量时按同类课堂估算或模拟生成，开局至少保留 1 个名额。热门抢课和超级模拟将有余量的课堂缩至 1–3 个名额，并模拟其他同学选课和退选。点击余量数字可以查看来源。选课还会检查时段冲突和学分上限，同一课程编码按最高学分计一次。</p>
     <p>星期、节次和教学周都重叠时，系统判定为时间冲突。时间待定的课程不参与冲突检查。重修页显示标有重修的课堂，未设置辅修方案时辅修页为空。</p>
     <p>选班后，主修页按同专业、同年级的开课名单列课，并补充已匹配培养方案中的专业选修课。其他专业的核心课和选修课列入方案外候选。未选班时沿用清单分类。点击课程名查看考核方式和分组。讲授课和指导课需分别选择。</p>
-    <p>超级模拟中，方案外课程需手动查询。排队时名额可能被选完，也可能遇到卡顿、查询超时、点击无响应或回执丢失。没看到成功提示时，先刷新结果核对。演练记录可查看每次操作的结果。</p>
+    <p>默认过滤已满课程，取消勾选可查看全部余量。方案外选课需输入课程、上课教师或选择星期后查询。超级模拟中，排队时名额可能被选完，也可能遇到卡顿、查询超时、点击无响应或回执丢失。没看到成功提示时，先刷新结果核对。演练记录可查看每次操作的结果。</p>
     <p>载入示例课表会替换已选课程。换班时保留手动选择和导入的课程。清空会结束倒计时，删除已选课程和练习记录，保留班级、批次和学分上限。无痕模式或禁用本地存储时，记录无法保存。</p>
   </div>
   <footer><button data-action="close" class="primary">知道了</button></footer>
