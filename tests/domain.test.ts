@@ -1,5 +1,5 @@
 import { describe,expect,it } from 'vitest'
-import { parseTime,importRows } from '../src/domain/import'
+import { parseTime,importRows,resolveImported } from '../src/domain/import'
 import { slotsOverlap,fmtSksj } from '../src/domain/time'
 import { hash32,type Course } from '../src/domain/model'
 import { semesterPolicy } from '../src/domain/semester'
@@ -70,6 +70,22 @@ it('拒绝零周、越界或倒序范围和无效节次，保留待定与边界�
     expect(()=>parseTime(text),text).toThrow()
   expect(parseTime('待定')).toEqual([])
   expect(parseTime('53周 星期日 12')).toEqual([{day:7,period:12,weeks:[53]}])
+})
+
+it('导入解析按通知单或唯一课号匹配，歧义和非法字段报错',()=>{
+  const a:Course={id:'A-01',code:'A',name:'课程甲',tab:'主修选课',credit:2,slots:[]}
+  const b1:Course={id:'B-01',code:'B',name:'课程乙',tab:'主修选课',credit:3,slots:[]}
+  const b2:Course={id:'B-02',code:'B',name:'课程乙',tab:'主修选课',credit:3,slots:[]}
+  const list=[a,b1,b2]
+  const byId=new Map(list.map(c=>[c.id,c]))
+  expect(resolveImported({id:'A-01'},list,byId,()=>undefined)).toBe(a)
+  expect(resolveImported({code:'A'},list,byId,()=>undefined)).toBe(a)
+  expect(()=>resolveImported({code:'B'},list,byId,()=>undefined)).toThrow(/多个课堂/)
+  const custom=resolveImported({code:'C',name:'自定义',credit:'2.5',time:'1-8周 星期一 1-2'},list,byId,()=>undefined)
+  expect(custom).toMatchObject({code:'C',name:'自定义',credit:2.5,tab:'已导入'})
+  expect(custom.slots).toHaveLength(2)
+  for(const bad of [{code:'C',name:'自定义',credit:-1},{code:'C',name:'自定义',credit:''},{id:123 as unknown as string},{code:'C',name:'自定义',credit:1,slots:[{day:1,period:1,weeks:[0]}]}])
+    expect(()=>resolveImported(bad,list,byId,()=>undefined)).toThrow()
 })
 
 it('按学期与年级选择批次和学分上限，未知学期只开放自由练习',()=>{

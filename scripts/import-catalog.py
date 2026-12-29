@@ -217,19 +217,14 @@ def import_catalog(excel_path: Path, out_path: Path, term: str, capacity_path: P
         category = clean_str(row.get("课程分类"))
         teacher = clean_str(row.get("授课教师"))
         open_class = clean_str(row.get("开课班级"))
-        dept = clean_str(row.get("开课院系"))
         credit = safe_float(row.get("学分"), 0.0)
         enrolled = safe_int(row.get("上课人数"), 0)
         note = clean_str(row.get("备注"))
-        lecture_h = safe_int(row.get("讲课学时"), 0)
-        guide_h = safe_int(row.get("指导学时"), 0)
 
         raw_tp = clean_str(row.get("开课时间地点"))
         slots, place = parse_time_place(raw_tp)
         campus = campus_of(place) if place else ""
 
-        # 学时拆分标记：仅当通知单类别为「指导」或仅有指导学时时标 '2'；普通为 'null'
-        cfbs = "2" if (notice_type == "指导" or (guide_h > 0 and lecture_h == 0)) else "null"
         tab = assign_tab(category, notice_type, name)
 
         tab_counts[tab] += 1
@@ -243,7 +238,6 @@ def import_catalog(excel_path: Path, out_path: Path, term: str, capacity_path: P
                 "tab": tab,
                 "category": category,
                 "noticeType": notice_type,
-                "dept": dept,
                 "openClass": open_class,
                 "credit": credit,
                 "teacher": teacher,
@@ -251,7 +245,6 @@ def import_catalog(excel_path: Path, out_path: Path, term: str, capacity_path: P
                 "place": place,
                 "campus": campus,
                 "enrolled": enrolled,
-                "cfbs": cfbs,
                 "note": note,
             }
         )
@@ -260,7 +253,6 @@ def import_catalog(excel_path: Path, out_path: Path, term: str, capacity_path: P
         raise ValueError('未找到有效课程，请检查通知单号、课程编码和课程名称列')
     payload = {
         "term": term,
-        "count": len(courses),
         "courses": courses,
     }
     counts = {}

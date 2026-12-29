@@ -1,7 +1,6 @@
-import { Component, memo, type ReactNode } from 'react'
+import { Component, memo, type KeyboardEvent, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
-import * as Roving from '@radix-ui/react-roving-focus'
 import { $ } from '../dom'
 import { fmtSksj } from '../domain/time'
 import type { Course, Teaching } from '../domain/model'
@@ -46,15 +45,24 @@ function region(id:string,report:Actions['onError']) {
 function cell(value:string|undefined,kind='clamp') {
   return <td className={kind} title={value||''} tabIndex={value?-1:undefined}>{value}</td>
 }
+const modeButtons:[string,string][]=[['normal','正常选课'],['rush','热门抢课'],['super','超级模拟']]
 function Modes({current}:{current:string}) {
-  return <Roving.Root asChild orientation="horizontal" loop>
-    <div className="modes" role="group" aria-label="练习模式">
-      {Object.entries({normal:'正常选课',rush:'热门抢课',super:'超级模拟'}).map(([id,label])=>
-        <Roving.Item key={id} asChild active={current===id}>
-          <button data-mode={id} aria-pressed={current===id}>{label}</button>
-        </Roving.Item>)}
-    </div>
-  </Roving.Root>
+  function onKeyDown(e:KeyboardEvent<HTMLDivElement>) {
+    if(!(e.target instanceof HTMLButtonElement)) return
+    const items=[...e.currentTarget.querySelectorAll<HTMLButtonElement>('button')]
+    const index=items.indexOf(e.target)
+    const next=({ArrowLeft:index-1,ArrowRight:index+1,Home:0,End:items.length-1} as Record<string,number>)[e.key]
+    if(next==null) return
+    e.preventDefault()
+    const target=items[(next+items.length)%items.length]
+    for(const item of items) item.tabIndex=item===target?0:-1
+    target.focus()
+  }
+  const active=modeButtons.some(([id])=>id===current)?current:'normal'
+  return <div className="modes" role="group" aria-label="练习模式" onKeyDown={onKeyDown}>
+    {modeButtons.map(([id,label])=>
+      <button key={id} data-mode={id} aria-pressed={current===id} tabIndex={active===id?0:-1}>{label}</button>)}
+  </div>
 }
 
 type RowProps={api:Actions;c:Course;extra:boolean;conflict:string|null;seats:number;seatTitle:string;

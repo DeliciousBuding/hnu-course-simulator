@@ -31,7 +31,7 @@ button,select,a.control{white-space:nowrap}
 button:hover:not(:disabled),a.control:hover{border-color:var(--blue);color:var(--blue);background:var(--blue-wash)}
 button:disabled,select:disabled{opacity:.55;cursor:default}
 :focus-visible{outline:2px solid var(--blue-strong);outline-offset:2px}
-button.primary,a.primary{background:var(--blue);color:white;border-color:var(--blue)}
+button.primary{background:var(--blue);color:white;border-color:var(--blue)}
 button.primary:hover:not(:disabled){background:var(--blue-hover);color:white}
 button.danger{color:var(--red);border-color:var(--red-line)}
 button.danger:hover:not(:disabled){color:white;background:var(--red);border-color:var(--red)}
@@ -52,8 +52,7 @@ header .danger{color:white;border-color:var(--header-line)}
 .repo-link:hover,.repo-link:focus-visible{background:var(--header-hover)}
 .repo-link:focus-visible{outline-color:white}
 header h1{flex:1;min-width:0;white-space:nowrap;font-size:18px;display:flex;align-items:center;gap:11px;letter-spacing:.2px}
-header button,header a.control,header select{background:var(--header-wash);color:var(--surface);border-color:var(--header-line);font-size:13px}
-header option{color:var(--ink);background:white}
+header button,header a.control{background:var(--header-wash);color:var(--surface);border-color:var(--header-line);font-size:13px}
 header .pill{color:var(--header-pill-ink);background:var(--pill-on-header)}
 .pill,.tag{border-radius:var(--radius-sm);padding:4px 9px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:13px}
 .tag{color:var(--blue);background:var(--blue-tint)}
@@ -112,7 +111,6 @@ header :focus-visible{outline-color:white}
 input::placeholder,textarea::placeholder{color:var(--placeholder);opacity:1}
 ::selection{background:var(--selection-bg);color:var(--selection-ink)}
 #classes{width:min(680px,95vw);max-height:92dvh;margin-block-start:clamp(12px,8dvh,80px)}
-#class-name{flex:none}
 #tabs button:focus-visible{outline-offset:-2px}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
 #classes[open]{display:flex;flex-direction:column}
@@ -120,7 +118,7 @@ input::placeholder,textarea::placeholder{color:var(--placeholder);opacity:1}
 #classes .section-title,#classes footer{flex:none}
 #classes footer{align-items:center;flex-wrap:wrap}
 #forget-class{margin-right:auto}
-#class-name{width:100%;min-height:42px;font-size:16px;border-color:var(--field-line)}
+#class-name{flex:none;width:100%;min-height:42px;font-size:16px;border-color:var(--field-line)}
 #class-names{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));flex:none;max-height:38dvh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:var(--radius-sm)}
 #class-names button{border:0;border-radius:0;min-height:42px;white-space:normal;text-align:left;overflow-wrap:anywhere}
 #class-names button:focus-visible{outline-offset:-2px}
@@ -154,8 +152,7 @@ input::placeholder,textarea::placeholder{color:var(--placeholder);opacity:1}
 #dataView th:nth-child(12),#dataView td:nth-child(12){border-right:1px solid var(--line)}
 #dataView .seat-count{padding-inline:6px}
 #dataView td.multiline{min-width:0}
-#dataView td.conflict:not(:empty){cursor:help}
-#dataView td.clamp,#dataView td.multiline{cursor:help}
+#dataView td.conflict:not(:empty),#dataView td.clamp,#dataView td.multiline{cursor:help}
 #dataView td.clamp:focus,#dataView td.multiline:focus,#dataView td.conflict:focus{white-space:pre-line;overflow-wrap:anywhere;background:var(--focus-row-bg);outline:1px solid var(--focus-row-line)}
 #dataView td:first-child,#dataView th:first-child{padding-inline:6px}
 #dataView .empty{white-space:normal}
@@ -260,7 +257,7 @@ dialog button.close{border:0;color:var(--dim);padding:2px 6px;font-size:20px}
   #entry #round{flex:1;width:auto}
   #batch-field{flex:1;min-width:100%;flex-wrap:nowrap}
   #round-info{margin-inline:12px}
-  #entry .scroll{margin-block:5px 9px}
+  #entry .scroll{margin:5px 10px 9px}
   #entry .bottom{gap:5px}
   #tabs{width:100%;scrollbar-width:none}
   #tabs button{padding-inline:12px;font-size:14px}
@@ -279,11 +276,9 @@ dialog button.close{border:0;color:var(--dim);padding:2px 6px;font-size:20px}
   #filters .row{gap:6px}
   #filters input[type=text]{width:125px}
   #filters{padding-inline:9px}
-  #entry .scroll{margin-inline:10px}
   #entry table,#entry tbody,#entry tr,#entry td{display:block;border:none;text-align:left;padding:4px 0;white-space:normal}
   #entry thead{display:none}
   #entry td:last-child button{width:100%;margin-top:6px}
-  #entry td{padding:4px 0}
   #dataView,#overview .pin{min-width:0;width:100%;table-layout:fixed}
   #dataView tr>:not(:nth-child(3)):not(:nth-child(12)):not(:nth-child(13)):not(.empty),
   #overview .pin tr>:not(:nth-child(2)):not(:nth-child(3)):not(:nth-child(7)):not(.empty){display:none}
@@ -317,12 +312,12 @@ dialog button.close{border:0;color:var(--dim);padding:2px 6px;font-size:20px}
   #round,#choose-class,#enter{min-height:40px}
   #workspace{grid-template-rows:minmax(665px,90vh) auto;grid-template-rows:minmax(665px,90dvh) auto}
   #workspace.expanded{grid-template-rows:minmax(665px,calc(100vh - 56px));grid-template-rows:minmax(665px,calc(100dvh - 56px))}
-  .pager{padding:7px}
-  .pager .actions{gap:4px}
+  .pager{padding:7px;gap:4px}
+  .pager .actions{gap:4px;justify-content:space-between;width:100%}
   #filters .row{gap:6px 9px}
   header .actions{gap:5px}
   header h1{font-size:15px;gap:7px}
-  .tabbar .actions{width:100%;justify-content:flex-end}
+  .tabbar .actions{width:100%;justify-content:flex-end;padding:3px 8px;gap:6px}
   #filters{gap:6px;padding:7px}
   #filters>.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
   #filters>.row>label{display:block;font-size:0}
@@ -345,11 +340,8 @@ dialog button.close{border:0;color:var(--dim);padding:2px 6px;font-size:20px}
   #filters .split label:nth-child(3){font-size:12px}
   #capacity-note{grid-column:1/-1;grid-row:3;font-size:11px;padding:2px 4px}
   #filters .split button{grid-row:2;grid-column:2;justify-self:end}
-  .pager{gap:4px}
-  .pager .actions{justify-content:space-between;width:100%}
   .pager button,.pager select,.pager input,.tabbar .actions button{min-height:36px}
   .pager #pageNumber{width:46px}
-  .tabbar .actions{padding:3px 8px;gap:6px}
   #dataView tr>:nth-child(12){width:62px}
   #dataView th:nth-child(12){font-size:12px}
 }

@@ -59,6 +59,10 @@ test('课表失败不回落示例，恢复后可重新加载',async({page})=>{
 test('键盘切换模式、核对唯一匹配班级和定位首末分类',async({page})=>{
   await page.goto(site)
   await page.locator('[data-mode=normal]').focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.locator('[data-mode=super]')).toBeFocused()
+  await page.keyboard.press('Home')
+  await expect(page.locator('[data-mode=normal]')).toBeFocused()
   await page.keyboard.press('ArrowRight')
   await expect(page.locator('[data-mode=rush]')).toBeFocused()
   await page.keyboard.press('Enter')
