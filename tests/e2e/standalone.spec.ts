@@ -5,13 +5,12 @@ import { readFileSync } from 'node:fs';
 
 const offline = pathToFileURL(resolve('dist/release/hnu-course-simulator-2026-2027-2.html')).href;
 test.beforeEach(async ({page,browserName})=>{
-  // WebKit 的离线模拟会连 file: 导航一起阻止。加载前拦截网络，加载后进入离线状态。
+  // WebKit 离线模拟也阻止 file: 和本地文件读取，改为阻断 HTTP(S) 并断言没有请求。
   if (browserName==='webkit') await page.context().route(/^https?:/,route=>route.abort());
   else await page.context().setOffline(true);
   page.on('pageerror', err=>{throw err;});
   page.on('request', req=>{expect(req.url()).not.toMatch(/^https?:/);});
   await page.goto(offline);
-  if (browserName==='webkit') await page.context().setOffline(true);
   await expect(page.locator('#entry')).toBeVisible();
 });
 

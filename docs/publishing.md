@@ -23,7 +23,7 @@ node scripts/build.mjs --catalog data/classified.json
 
 ## 一次构建，两份产物
 
-使用 Node.js 24，先运行 `pnpm install --frozen-lockfile`、`pnpm run check` 和 `pnpm run test:e2e`。示例构建写入 `dist/`。指定课程清单后，Vite 在一次编译中生成两份产物，保存在 Git 忽略的 `.local/` 下。
+使用 `.node-version` 对应的 Node.js 和 `package.json` 锁定的 pnpm，先运行 `pnpm install --frozen-lockfile`、`pnpm run check` 和 `pnpm run test:e2e`。示例构建写入 `dist/`。指定课程清单后，Vite 在一次编译中生成两份产物，保存在 Git 忽略的 `.local/` 下。
 
 - `site/` 包含 Pages 入口、脚本、样式和带内容哈希的课程 JSON。
 - `release/` 包含内嵌相同代码、样式和课程数据的 HTML，以及对应的 `SHA256SUMS.txt`。文件使用英文名，避免 GitHub 重写附件名。
@@ -45,13 +45,15 @@ pnpm run release data/classified.json
 
 日常只更新网页，使用 `pnpm run release data/classified.json --pages-only`。该选项要求当前版本已经存在同学期的可下载附件。切换学期需先更新版本号并发布稳定版。普通 push 只运行检查。
 
-命令会清理本次上传的临时密钥和 Pages 部署中间产物，按 `build.sha256` 校验线上资源。如中断，先检查 github-pages 环境中的 `PAGES_CATALOG_` 密钥和对应运行状态。不要把原始清单、Excel、个人课表或源映射附在 Release 或提交 Git。
+构建作业只读仓库和检查结果。稳定版将 HTML 与校验文件交给独立的 Release 作业，重新校验摘要后才写入。仅更新 Pages 时跳过离线包传递和写入，仍验证既有附件。只有部署作业拥有 Pages 写权限和 OIDC 权限。
+
+命令会清理本次上传的临时密钥、Pages 和离线版中间产物，按 `build.sha256` 校验线上资源。如中断，先检查 github-pages 环境中的 `PAGES_CATALOG_` 密钥和对应运行状态。不要把原始清单、Excel、个人课表或源映射附在 Release 或提交 Git。
 
 入口由 Pages 的 HTTP 缓存控制。JS、CSS、JSON 随内容更换 URL，课程清单按该地址优先使用浏览器缓存。课程清单每次请求限时 8 秒，首次失败自动绕过 HTTP 缓存重试一次。两次均失败后可手动重载，不回退到示例课表。存档按学期独立，第一次打开自动匹配旧版课程摘要键。多个无法确定的旧档不会自动合并。离线文件无法直接读取网页站点的存储，请使用导出导入。
 
 ## 可选的匿名统计
 
-官方线上版使用独立的 Cloudflare Worker。更新 Pages 不会更新 Worker。自行部署或直接打开本地 HTML 时默认不启用统计。
+官方线上版使用独立的 Cloudflare Worker。更新 Pages 不会更新 Worker。变更统计字段先让 Worker 兼容旧版与新版请求，再更新网页。统计不可用时练习仍须正常工作。自行部署或直接打开本地 HTML 时默认不启用统计。
 
 维护者通过 Cloudflare 创建 D1 数据库，执行 `worker/schema.sql`，再把 `worker/index.mjs` 作为模块部署。绑定 D1 为 `DB`，绑定速率限制器为 `LIMIT`（独立命名空间，每个限流键每 60 秒 120 次）。关闭 Worker 请求日志。当前线上入口为子域名 `hnu-stats.delicious233.com`，配置变更时同步更新 Worker 的来源、页面路径判断、接口地址和 CSP。
 

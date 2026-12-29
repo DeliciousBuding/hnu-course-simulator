@@ -2,6 +2,8 @@
 
 **[进入选课模拟器](https://deliciousbuding.github.io/hnu-course-simulator/)**　·　[报告问题](https://github.com/DeliciousBuding/hnu-course-simulator/issues/new?template=bug.yml)　·　[课程纠错](https://github.com/DeliciousBuding/hnu-course-simulator/issues/new?template=course.yml)　·　[提建议](https://github.com/DeliciousBuding/hnu-course-simulator/issues/new?template=idea.yml)
 
+网页和离线 HTML 都能直接打开，无需账号、Rust 或本地服务。模拟器只用于选课练习，不连接教务账号。学业规划等独立工具可通过下方文件格式交换数据。
+
 打开页面，点「进入选课」即可练习。想离线用，点顶栏「下载离线版」获取稳定版 HTML，之后双击打开。手机上直接显示课程名、教师、时间、模拟余量和操作，点课名可查完整周次、上课地点和通知单号。手机上的导入和设置在「更多」里，进入选课后还可以导出已选课程。
 
 > **免责声明**　本项目由学生独立维护，与湖南大学及教务系统服务商无隶属或授权关系。模拟器不会向学校提交选课或退选请求。课程清单仅供参考，实际开课、余量、选课资格、时间冲突和学分认定以学校通知及正式教务系统为准。练习结果不代表实际选课结果。
@@ -55,6 +57,8 @@ MY102,示例课程乙,3,1-16双周 星期四 5-6
 由 [@DeliciousBuding](https://github.com/DeliciousBuding) 发起并维护。感谢所有报告问题、帮忙复现和改进代码的同学。[查看代码贡献者](https://github.com/DeliciousBuding/hnu-course-simulator/graphs/contributors) · [查看已合并的 PR](https://github.com/DeliciousBuding/hnu-course-simulator/pulls?q=is%3Apr+is%3Amerged)
 
 ## 源码与数据
+
+网页版使用 React 和 TypeScript，离线版由相同源码构建为单个 HTML。[版本记录](https://github.com/DeliciousBuding/hnu-course-simulator/releases)列出可下载的稳定版。
 
 公开仓库只含程序、合成示例、测试和文档。Pages 从本站加载带内容哈希的学期清单。加载失败时自动绕过缓存重试一次，仍失败可点「重新加载」。GitHub Release 提供内嵌同一份清单的离线 HTML。两者均可公开读取。个人导入的已选记录不会写入分发件。
 
