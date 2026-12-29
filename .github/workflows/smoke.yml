@@ -1,0 +1,30 @@
+name: Browser smoke
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, browser: chromium}
+          - {os: ubuntu-latest, browser: firefox}
+          - {os: macos-latest, browser: webkit}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - run: pnpm exec playwright test --browser=${{ matrix.browser }} --grep "离线选课、取消退选|窄屏的更多菜单|粘贴 Excel"
