@@ -3,7 +3,7 @@ import { $ } from './dom'
 export function initUsage(){
   const noop=()=>{};
   if (location.origin!=='https://deliciousbuding.github.io' || !['/hnu-course-simulator/','/hnu-course-simulator/index.html'].includes(location.pathname))
-    return {count:noop,start:noop,end:noop,metric:noop,timing:noop,react:noop,flush:noop};
+    return {count:noop,start:noop,end:noop,metric:noop,catalog:noop,timing:noop,react:noop,flush:noop};
   const endpoint='https://hnu-stats.delicious233.com/stats';
   const pref='hnu-simulator:usage';
   const opt=$('usage-opt');
@@ -24,16 +24,33 @@ export function initUsage(){
   }
   function metric(key:string) {
     if (!enabled()) return;
+    const existing=batch.metrics as Record<string,number>|undefined;
+    if (existing && !existing[key] && Object.keys(existing).length>=28) {
+      send(JSON.stringify({build,metrics:existing}));
+      delete batch.metrics;
+    }
     const metrics=(batch.metrics??={}) as Record<string,number>;
     metrics[key]=Math.min(100,(metrics[key]||0)+1);
     if (!timer) timer=setTimeout(flush,20000);
   }
+  const screen=()=>innerWidth<=600?'s':innerWidth<=1024?'m':'l';
+  function catalog(url:string,since:number,retry:boolean) {
+    if (!enabled()) return;
+    // A preload and the fetch can share one transfer. Do not infer cache hits from duration.
+    let entries:PerformanceResourceTiming[]=[];
+    try { entries=performance.getEntriesByName(url,'resource') as PerformanceResourceTiming[]; } catch {}
+    const source=retry?'retry':entries.some(e=>e.transferSize>0)?'network':
+      entries.some(e=>e.transferSize===0 && e.decodedBodySize>0)?'cache':'unknown';
+    const ms=performance.now()-(retry?since:entries[0]?.startTime??since);
+    metric('catalog_'+source+'_'+(ms<200?'fast':ms<500?'medium':ms<1500?'slow':'long')+'_'+screen());
+  }
   function timing(action:'open'|'enter'|'query'|'page'|'sync',since:number) {
     if (!enabled() || document.hidden) return;
+    const size=screen();
     requestAnimationFrame(()=>{
       if (document.hidden) return;
       const ms=performance.now()-since;
-      metric(action+'_'+(ms<50?'fast':ms<100?'medium':ms<200?'slow':'long'));
+      metric(action+'_'+(ms<50?'fast':ms<100?'medium':ms<200?'slow':'long')+'_'+size);
     });
   }
   function send(body:string) {
@@ -140,7 +157,7 @@ export function initUsage(){
       const phase=['classes','import','settings','seats','confirm'].includes(dialog)?dialog:
         document.body.hasAttribute('data-loading')?'init':!$('entry').hidden?'entry':
         $('tableDivWarp').getAttribute('aria-busy')==='true'?'loading':'courses';
-      const size=innerWidth<=600?'s':innerWidth<=1024?'m':'l';
+      const size=screen();
       const key=[build,react?'react':promise?'promise':'js',type,phase,size,line,col].join('/');
       const issues=(batch.issues??={}) as Record<string,number>;
       if (issues[key] || Object.keys(issues).length<4) issues[key]=Math.min(100,(issues[key]||0)+1);
@@ -150,5 +167,5 @@ export function initUsage(){
   window.addEventListener('unhandledrejection',diagnose);
   $('download').addEventListener('click',()=>{count('downloads');flush();});
   apply();
-  return {count,start,end,metric,timing,flush,react:(error:unknown)=>diagnose({react:error})};
+  return {count,start,end,metric,catalog,timing,flush,react:(error:unknown)=>diagnose({react:error})};
 }

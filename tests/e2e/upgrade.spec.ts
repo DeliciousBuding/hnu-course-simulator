@@ -46,7 +46,7 @@ test('旧版练习自动升级，课表更新后按通知单保留并提醒，�
 test('课表失败不回落示例，恢复后可重新加载',async({page})=>{
   await page.route(/\/hnu-course-simulator\/(?:\?reload=1)?$/,r=>r.fulfill({contentType:'text/html; charset=utf-8',
     body:shell.replace('data-src=""','data-src="./catalog.retry.json"')}))
-  await page.route('**/catalog.retry.json',r=>r.abort(),{times:1})
+  await page.route('**/catalog.retry.json',r=>r.abort(),{times:2})
   await page.goto(site)
   await expect(page.locator('#boot')).toContainText('加载失败')
   await expect(page.locator('#enter')).toBeHidden()

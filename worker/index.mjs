@@ -18,7 +18,7 @@ const reportSite=`INSERT INTO error_sites(day,build,kind,error_type,phase,screen
   VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT DO UPDATE SET hits=hits+excluded.hits`;
 const reportMetric=`INSERT INTO build_metrics(day,build,metric,hits) VALUES (?,?,?,?)
   ON CONFLICT DO UPDATE SET hits=hits+excluded.hits`;
-const metricPattern=/^(loadScript|loadStyle|loadCatalog|bootFailed|migrated|migrationFailed|reviewNeeded|storageFailed|(open|enter|query|page|sync)_(fast|medium|slow|long))$/;
+const metricPattern=/^(loadScript|loadStyle|loadCatalog|bootFailed|migrated|migrationFailed|reviewNeeded|storageFailed|(open|enter|query|page|sync)_(fast|medium|slow|long)(_[sml])?|catalog_(cache|network|unknown|retry)_(fast|medium|slow|long)_[sml]|(first|retry)_(network|timeout|parse|invalid|http[45]\d\d))$/;
 
 function valid(data) {
   if (!data || typeof data!=='object' || Array.isArray(data)) return false;

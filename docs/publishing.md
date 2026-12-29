@@ -36,7 +36,7 @@ node scripts/publish-pages.mjs data/classified.json
 
 工作流通过临时密钥读取压缩清单，校验构建清单的摘要和每个产物。结束后确认无 PAGES_CATALOG_ 残留、清理部署中间产物，逐个下载线上资源核对 site.sha256。任何原始 JSON、Excel、个人课表、源映射都不得附在 Release 或提交 Git。发布版 JSON 仅通过 Pages 的内容哈希地址提供。普通 push 只运行检查。
 
-入口由 Pages 的 HTTP 缓存控制。JS、CSS、JSON 随内容更换 URL，课程清单按该地址优先使用浏览器缓存。加载失败时重试入口，不能回退到示例课表。存档按学期独立，第一次打开自动匹配旧版课程摘要键。多个无法确定的旧档不会自动合并。离线文件无法直接读取网页站点的存储，请使用导出导入。
+入口由 Pages 的 HTTP 缓存控制。JS、CSS、JSON 随内容更换 URL，课程清单按该地址优先使用浏览器缓存。课程清单每次请求限时 8 秒，首次失败自动绕过 HTTP 缓存重试一次。两次均失败后可手动重载，不回退到示例课表。存档按学期独立，第一次打开自动匹配旧版课程摘要键。多个无法确定的旧档不会自动合并。离线文件无法直接读取网页站点的存储，请使用导出导入。
 
 ## 可选的匿名统计
 
@@ -84,3 +84,6 @@ ORDER BY day DESC,build,metric;
 - loadScript、loadStyle、loadCatalog、bootFailed 分别表示入口脚本、样式表、课程清单、应用初始化失败。
 - migrated 是旧存档写入成功，migrationFailed 是读取或迁移失败，reviewNeeded 是需要核对，storageFailed 是保存失败。一个失败可能同时影响迁移和保存。
 - open、enter、query、page、sync 依次表示打开选班、进入选课、应用查询、翻页和同步选退课。只计前台从处理开始到下一帧回调的耗时，不含模拟等待，不能当作完整绘制或网络耗时。后缀 fast、medium、slow、long 分别是小于 50、50 至不足 100、100 至不足 200、至少 200 毫秒。
+- first_ 和 retry_ 分别统计首次及重试失败原因，取值为 network、timeout、http 加状态码、parse 或 invalid。仅两次均失败才记 loadCatalog。旧版本未自动重试，比较时按版本区分。
+- 交互耗时末尾的 s、m、l 对应操作时的屏宽档位（≤600、601–1024、>1024 CSS 像素）。历史无档位记录保留原样。
+- catalog_<来源>_<耗时>_<屏宽> 记录成功加载。network 表示有网络传输，cache 表示无传输且有解码数据，unknown 表示证据不足，retry 表示重试恢复。网络传输不等同于首次访问。首轮从资源开始加载（含预加载）计到解析校验结束，重试只计第二次。fast、medium、slow、long 对应小于 200、200 至不足 500、500 至不足 1500、至少 1500 毫秒。

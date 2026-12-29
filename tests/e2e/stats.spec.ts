@@ -158,7 +158,7 @@ for(const [kind,pattern] of [['loadScript','**/assets/*.js'],['loadStyle','**/as
       return r.fulfill({json:{today:1,total:1},headers:{'access-control-allow-origin':new URL(site).origin}})
     })
     await page.goto(site)
-    await expect.poll(()=>writes.filter(v=>v.metrics)).toEqual([{build:expect.stringMatching(/^[a-f0-9]{8}$/),metrics:{[kind]:1}}])
+    await expect.poll(()=>writes.filter(v=>v.metrics)).toEqual([{build:expect.stringMatching(/^[a-f0-9]{8}$/),metrics:kind==='loadCatalog'?{loadCatalog:1,first_network:1,retry_network:1}:{[kind]:1}}])
     if(kind!=='loadStyle') await expect(page.locator('#boot-message')).toContainText('加载失败')
     await page.evaluate(()=>localStorage.setItem('hnu-simulator:usage','off'))
     writes.length=0
@@ -194,7 +194,7 @@ test('交互只记录固定耗时档位，迁移写入后只报告一次',async(
   const [first,second]=writes.filter(v=>v.normal)
   expect(first.metrics.migrated).toBe(1)
   expect(second.metrics.migrated).toBeUndefined()
-  for(const action of ['enter','query']) expect(Object.keys(second.metrics).some(k=>new RegExp('^'+action+'_(fast|medium|slow|long)$').test(k))).toBe(true)
+  for(const action of ['enter','query']) expect(Object.keys(second.metrics).some(k=>new RegExp('^'+action+'_(fast|medium|slow|long)_l$').test(k))).toBe(true)
   expect(JSON.stringify(writes)).not.toContain('private-')
 })
 
@@ -224,3 +224,55 @@ test('单个 React 区域出错后其余页面可用，切换分类可恢复',as
   expect(key).toMatch(/\/react\/TypeError\/courses\/[sml]\/[1-9]\d*\/[1-9]\d*$/)
   expect(JSON.stringify(writes)).not.toContain('private-')
 })
+
+for(const reason of ['network','http503','parse','invalid','timeout'] as const) {
+  test('清单首次失败后绕缓存恢复：'+reason,async({page})=>{
+    const writes:Record<string,any>[]=[]
+    const {readFileSync}=await import('node:fs')
+    await page.setViewportSize({width:390,height:844})
+    await mockSite(page)
+    await page.route(site,r=>r.fulfill({contentType:'text/html; charset=utf-8',
+      body:readFileSync('dist/site/index.html','utf8').replace('data-src=""','data-src="./retry.json"')}))
+    await page.route(endpoint,r=>{
+      writes.push(r.request().postDataJSON())
+      return r.fulfill({json:{today:1,total:1},headers:{'access-control-allow-origin':new URL(site).origin}})
+    })
+    if(reason==='timeout') await page.clock.install()
+    await page.addInitScript(reason=>{
+      const original=window.fetch.bind(window)
+      const attempts:string[]=[]
+      Object.assign(window,{attempts})
+      window.fetch=(url,opts)=>{
+        if(String(url).endsWith('/retry.json')){
+          attempts.push(opts!.cache!)
+          if(attempts.length===1&&reason==='timeout') return new Promise((_,reject)=>{
+            opts!.signal!.addEventListener('abort',()=>reject(new DOMException('aborted','AbortError')))
+          })
+        }
+        return original(url,opts)
+      }
+    },reason)
+    const data={term:'2026-2027-2',courses:[{id:'T1',name:'示例',code:'A',tab:'主修选课',credit:1,slots:[]}]}
+    let requests=0
+    await page.route('**/retry.json',r=>{
+      requests++
+      if(requests===1) {
+        if(reason==='network') return r.abort()
+        if(reason==='http503') return r.fulfill({status:503})
+        if(reason==='parse') return r.fulfill({body:'<bad>'})
+        if(reason==='invalid') return r.fulfill({json:{...data,term:'2025-2026-1'}})
+      }
+      return r.fulfill({json:data})
+    })
+    await page.goto(site)
+    if(reason==='timeout') await page.clock.fastForward(8100)
+    await expect(page.locator('#meta-info')).toContainText('1 条')
+    expect(await page.evaluate(()=>Reflect.get(window,'attempts'))).toEqual(['force-cache','reload'])
+    await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')))
+    await expect.poll(()=>writes.some(w=>w.metrics)).toBe(true)
+    const metrics=writes.find(w=>w.metrics).metrics
+    expect(metrics['first_'+reason]).toBe(1)
+    expect(metrics.loadCatalog).toBeUndefined()
+    expect(Object.keys(metrics).some(k=>/^catalog_retry_(fast|medium|slow|long)_s$/.test(k))).toBe(true)
+  })
+}

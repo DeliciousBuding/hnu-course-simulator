@@ -84,3 +84,14 @@ test('build counts, timing buckets and source columns aggregate without changing
     {build:'aaaaaaaa',errors:1,issues:{[key+'3']:1}}]) assert.equal((await call(bad)).status,400);
   assert.deepEqual(await (await call()).json(),{today:1,total:1});
 });
+
+test('accept coarse timing and retry diagnostics, reject free text dimensions',async t=>{
+  const {call,db}=api(t)
+  const build='1234abcd'
+  const metrics={catalog_network_slow_s:1,catalog_cache_fast_m:2,catalog_retry_long_l:3,enter_medium_l:1,
+    first_http404:1,first_network:1,retry_http503:1,retry_timeout:1,first_parse:1,retry_invalid:1}
+  assert.equal((await call({build,metrics})).status,204)
+  assert.deepEqual(Object.fromEntries(db.prepare('SELECT metric,hits FROM build_metrics').all().map(r=>[r.metric,r.hits])),metrics)
+  for(const key of ['first_http200','retry_http600','query_fast_390','catalog_cache_slow','first_some-url'])
+    assert.equal((await call({build,metrics:{[key]:1}})).status,400)
+})
