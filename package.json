@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "preview": "node scripts/preview-site.mjs",
-    "test": "node --test tests/build.test.mjs tests/stats.test.mjs tests/style.test.mjs && vitest run tests/domain.test.ts",
+    "test": "node --test tests/require-check.test.mjs tests/build.test.mjs tests/stats.test.mjs tests/style.test.mjs && vitest run tests/domain.test.ts",
     "build": "node scripts/build.mjs",
     "release": "node scripts/publish.mjs",
     "check:public": "node scripts/check-public-hygiene.mjs",
