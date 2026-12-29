@@ -81,7 +81,7 @@ export function initUsage(){
     count(['normal','rush','super'].includes(mode)?mode:'drills');
   }
   function end() { pause();active=false;flush(); }
-  async function visit() {
+  async function visit(countBrowser=true) {
     if (!enabled()) return;
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),12000);
@@ -89,14 +89,14 @@ export function initUsage(){
       const day=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
       const last=localStorage.getItem(pref+':day');
       const data={build,views:1,[innerWidth<=600?'smallScreen':innerWidth<=1024?'mediumScreen':'largeScreen']:1};
-      if (last!==day) data.browserDays=1;
-      if (!last) data.firstVisits=1;
+      if (countBrowser && last!==day) data.browserDays=1;
+      if (countBrowser && !last) data.firstVisits=1;
       const res=await fetch(endpoint,{...options,method:'POST',body:JSON.stringify(data),
         keepalive:true,signal:controller.signal});
       if (!res.ok) return;
       const {today,total}=await res.json();
       if (!Number.isSafeInteger(today) || !Number.isSafeInteger(total)) return;
-      localStorage.setItem(pref+':day',day);
+      if (countBrowser && last!==day) localStorage.setItem(pref+':day',day);
       if (!enabled()) return;
       $('usage-line').textContent='今日访问约 '+today.toLocaleString('zh-CN')+' 人 · 累计访问约 '+total.toLocaleString('zh-CN')+' 人';
       $('usage-line').hidden=false;
@@ -107,7 +107,8 @@ export function initUsage(){
       if (viewed && $('usage-line').textContent) $('usage-line').hidden=false;
       if (!viewed) {
         viewed=true;
-        if (navigator.locks) navigator.locks.request(pref,visit).catch(noop);
+        // A concurrent tab records a view only, even before the owner's storage write reaches it.
+        if (navigator.locks) navigator.locks.request(pref,{ifAvailable:true},lock=>visit(!!lock)).catch(noop);
         else visit();
       }
       resume();

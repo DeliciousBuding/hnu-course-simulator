@@ -58,6 +58,30 @@ test('统计不可达仍可进入模拟并选课',async ({page})=>{
   await expect(page.locator('#enrolled button')).toHaveCount(1);
 });
 
+test('首个访问请求未返回时，另一标签页只记浏览且不提前写入日期',async({context,page})=>{
+  await mockSite(context)
+  const writes:Record<string,unknown>[]=[]
+  let release!:()=>void
+  const firstResponse=new Promise<void>(resolve=>{release=resolve})
+  await context.route(endpoint,async r=>{
+    writes.push(r.request().postDataJSON())
+    if(writes.length===1) await firstResponse
+    await r.fulfill({json:{today:1,total:1},headers:{'access-control-allow-origin':new URL(site).origin}})
+  })
+  const other=await context.newPage()
+  try {
+    await page.goto(site)
+    await expect.poll(()=>writes.length).toBe(1)
+    await other.goto(site)
+    await expect(other.locator('#usage-line')).toBeVisible()
+    expect(writes[0]).toMatchObject({views:1,firstVisits:1,browserDays:1})
+    expect(writes[1]).toEqual({views:1,build:expect.any(String),largeScreen:1})
+    expect(await other.evaluate(()=>localStorage.getItem('hnu-simulator:usage:day'))).toBeNull()
+  } finally { release() }
+  await expect(page.locator('#usage-line')).toBeVisible()
+  expect(await page.evaluate(()=>localStorage.getItem('hnu-simulator:usage:day'))).toBeTruthy()
+})
+
 test('跨北京时间午夜只增加当日访客，同浏览器两个标签页只算一次',async ({context,page})=>{
   const writes:Record<string,number>[]=[];
   await mockSite(context);
