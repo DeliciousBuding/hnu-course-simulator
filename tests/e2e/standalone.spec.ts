@@ -109,3 +109,18 @@ test('离线视口边界、全屏和规则弹窗',async ({page})=>{
   await page.locator('#workspace [data-action=rules]').click();
   await expect(page.locator('#rules')).toBeVisible();
 });
+
+test('离线导入整批拒绝非法周次、节次，修正后可继续',async({page})=>{
+  await page.locator('[data-action=settings]').click();
+  await page.locator('[data-action=import]').click();
+  const input=page.locator('#import-text');
+  const csv='课程编码,课程名称,学分,上课时间\nA,示例,1,待定\nB,示例二,2,';
+  const json=(weeks:number[],period:number)=>JSON.stringify([{code:'A',name:'示例',credit:1,slots:[{day:1,period,weeks}]}]);
+  for(const raw of [csv+'0周 星期一 1',csv+'0-2周 星期一 1',csv+'1周 星期一 13',json([0],1),json([1,54],1),json([1],0),json([1],13)]) {
+    await input.fill(raw);
+    await expect(page.locator('#apply')).toBeDisabled();
+    await expect(page.locator('#preview')).toContainText('第 ');
+  }
+  await input.fill(json([1,53],12));
+  await expect(page.locator('#apply')).toBeEnabled();
+});

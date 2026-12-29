@@ -1,3 +1,4 @@
+import { validCatalog } from './domain/validation.mjs'
 import './styles.css'
 import { initUsage } from './telemetry'
 import { start } from './app'
@@ -23,8 +24,7 @@ async function loadCatalog(path:string,term:string) {
         throw Error('课程清单请求失败')
       }
       data=await response.json()
-      if(data?.term!==term || !Array.isArray(data.courses) || !data.courses.length ||
-        data.courses.some(c=>!c?.id||!c.code||!c.name||!c.tab||!Number.isFinite(c.credit)||!Array.isArray(c.slots))) {
+      if(!validCatalog(data) || data.term!==term) {
         reason='invalid'
         throw Error('课程清单与学期或数据格式不符')
       }
@@ -56,7 +56,10 @@ async function boot() {
     const catalog=await loadCatalog(path,element.dataset.term!)
     if(!catalog) return
     data=catalog
-  } else data=JSON.parse(element.textContent!)
+  } else {
+    data=JSON.parse(element.textContent!)
+    if(data!==null && !validCatalog(data)) throw Error('离线课程清单无效')
+  }
   if(location.search==='?reload=1') history.replaceState(null,'',location.pathname)
   start(data,usage)
   document.getElementById('boot')!.remove()

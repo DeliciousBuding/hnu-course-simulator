@@ -1,3 +1,4 @@
+import { validSlots } from './domain/validation.mjs'
 import { createCatalog,gradeOf,isMath,type Plan } from './domain/catalog'
 import { totalCredits,decideSelection,simulate } from './domain/selection'
 import { $ } from './dom'
@@ -793,6 +794,8 @@ function rushTick() {
 
 
 function resolveImported(input:Omit<Partial<Course>,'credit'> & {credit?:number|string;time?:string}):Course {
+  if (!input || [input.id,input.code,input.name].some(v=>v!=null && typeof v!=='string')) throw Error('课程标识或名称无效');
+  if (input.slots!==undefined && !validSlots(input.slots)) throw Error('星期、节次或周次无效');
   const id=String(input.id||'').trim();
   if (id && byId.has(id)) return byId.get(id)!;
   if (id && state.enrolled.includes(id)) return findCourse(id);
@@ -803,13 +806,10 @@ function resolveImported(input:Omit<Partial<Course>,'credit'> & {credit?:number|
     if (matches.length===1) return matches[0];
     if (matches.length>1) throw Error('同一课号有多个课堂，请补充通知单号或上课时间。');
   }
-  if (!name || !code || input.credit==null || input.credit==='' || !Number.isFinite(+input.credit) || +input.credit<0) {
+  if (!name || !code || (typeof input.credit!=='number' && !(typeof input.credit==='string' && input.credit.trim())) || !Number.isFinite(+input.credit) || +input.credit<0) {
     throw Error('未匹配到课堂，请提供有效通知单号或补全课程编码、课程名称和学分');
   }
   const slots=input.slots ?? parseTime(String(input.time||''));
-  if (!Array.isArray(slots) || slots.some(s=>!Number.isInteger(s.day)||s.day<1||s.day>7||
-      !Number.isInteger(s.period)||s.period<1||s.period>12||!Array.isArray(s.weeks)||!s.weeks.length||
-      s.weeks.some((w:number)=>!Number.isInteger(w)||w<0||w>53))) throw Error('星期、节次或周次无效');
   return {id:id || 'import-'+code+'-'+hash32(JSON.stringify(slots)),code,name,credit:+input.credit,slots,
     teacher:String(input.teacher||''),campus:String(input.campus||''),place:String(input.place||''),tab:'已导入'};
 }

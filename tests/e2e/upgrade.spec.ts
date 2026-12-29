@@ -74,3 +74,14 @@ test('键盘切换模式、核对唯一匹配班级和定位首末分类',async(
   await page.keyboard.press('Home')
   await expect(page.getByRole('tab').first()).toHaveAttribute('aria-selected','true')
 })
+
+test('重复通知单和零周清单重试后仍无效则停止加载',async({page})=>{
+  let attempts=0
+  await page.route('**/hnu-course-simulator/',r=>r.fulfill({contentType:'text/html; charset=utf-8',
+    body:shell.replace('data-src=""','data-src="./bad.json"')}))
+  await page.route('**/bad.json',r=>r.fulfill({json:{term,courses:++attempts===1?[...courses,...courses]:
+    [{...courses[0],slots:[{day:1,period:1,weeks:[0]}]}]}}))
+  await page.goto(site)
+  await expect(page.locator('#boot-message')).toContainText('课程清单加载失败')
+  expect(attempts).toBe(2)
+})

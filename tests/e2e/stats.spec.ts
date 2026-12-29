@@ -228,8 +228,16 @@ test('单个 React 区域出错后其余页面可用，切换分类可恢复',as
   const {readFileSync}=await import('node:fs')
   await page.route(site,r=>r.fulfill({contentType:'text/html; charset=utf-8',
     body:readFileSync('dist/site/index.html','utf8').replace('data-src=""','data-src="./react.json"')}))
+  // 输入校验现在会提前拒绝非字符串教师，改在课堂行渲染时注入异常。
+  await page.addInitScript(()=>{
+    const split=String.prototype.split
+    String.prototype.split=function(...args:Parameters<typeof split>) {
+      if(String(this)==='private-teacher') throw new TypeError('private-render-error')
+      return split.apply(this,args)
+    }
+  })
   await page.route('**/react.json',r=>r.fulfill({json:{term:'2026-2027-2',courses:[
-    {id:'B',code:'B',tab:'主修选课',teacher:{private:'private-teacher'},name:'private-title',credit:1,slots:[]},
+    {id:'B',code:'B',tab:'主修选课',teacher:'private-teacher',name:'private-title',credit:1,slots:[]},
     {id:'C',code:'C',tab:'通识选修课',teacher:'示例',name:'正常课堂',credit:1,slots:[]}
   ]}}))
   await page.route(endpoint,r=>{

@@ -11,6 +11,16 @@ spec.loader.exec_module(catalog)
 
 
 class ImportCalendar(unittest.TestCase):
+    def test_invalid_ranges(self):
+        for weeks in ['0', '0-2单', '3-1', '1-54', '1,abc']:
+            with self.assertRaises(ValueError):
+                catalog.parse_weeks(weeks)
+        for periods in ['0', '00', '13', '0113', '101']:
+            with self.assertRaises(ValueError):
+                catalog.parse_periods(periods)
+        self.assertEqual(catalog.parse_weeks('53'), [53])
+        self.assertEqual(catalog.parse_periods('0112'), [1, 12])
+
     def test_parity(self):
         for text, expected in [
             ("1-8双", [2, 4, 6, 8]),

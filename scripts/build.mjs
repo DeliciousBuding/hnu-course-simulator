@@ -1,3 +1,4 @@
+import { validCatalog } from '../src/domain/validation.mjs'
 import { build } from 'vite'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync, mkdirSync, unlinkSync } from 'node:fs'
@@ -7,16 +8,7 @@ import { join } from 'node:path'
 const {values:{catalog}}=parseArgs({options:{catalog:{type:'string'}}})
 const sha=data=>createHash('sha256').update(data).digest('hex')
 const data=catalog?JSON.parse(readFileSync(catalog,'utf8')):null
-if(catalog) {
-  if(!data || !/^\d{4}-\d{4}-[123]$/.test(data.term)||!Array.isArray(data.courses)||!data.courses.length)
-    throw Error('无效的学期或课程清单')
-  const ids=new Set()
-  for(const c of data.courses) {
-    if(!c.id||ids.has(c.id)||!c.code||!c.name||!c.tab||!Number.isFinite(c.credit)||!Array.isArray(c.slots))
-      throw Error('发现重复通知单号或无效课程记录')
-    ids.add(c.id)
-  }
-}
+if(catalog && !validCatalog(data)) throw Error('无效的学期、课程记录或重复通知单号')
 const dir=catalog?'.local':'dist'
 const out=join(dir,'site')
 const {output}=await build({build:{outDir:out,emptyOutDir:true},logLevel:'warn'})

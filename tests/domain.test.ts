@@ -20,7 +20,7 @@ describe('存档升级',()=>{
   const legacy='hnu-simulator:v1:2026-2027-2:'
   const key='hnu-simulator:v2:2026-2027-2'
   const old=legacy+hash32(JSON.stringify(courses))
-  const state={enrolled:['A','B'],extras:[{id:'B'}],group:'示例2401班',maxCredits:25,customLimit:true}
+  const state={enrolled:['A','B'],extras:[{...courses[0],id:'B',code:'B',tab:'已导入'}],group:'示例2401班',maxCredits:25,customLimit:true}
   const load=(values:Record<string,unknown>)=>loadPractice({
     ...values,getItem:(k:string)=>k in values?JSON.stringify(values[k]):null
   } as unknown as Storage,key,courses,byId)
@@ -28,6 +28,12 @@ describe('存档升级',()=>{
     const result=load({[old]:state,[legacy+'123']:{...state,enrolled:[]}})
     expect(result.saved).toMatchObject(state)
     expect(result.notice).toBeFalsy()
+  })
+  it('损坏的排课只影响对应导入项',()=>{
+    const bad={...courses[0],id:'C',slots:[{day:1,period:2,weeks:[0]}]}
+    const result=load({[old]:{...state,enrolled:['A','B','C'],extras:[...state.extras,bad]}})
+    expect(result.saved?.enrolled).toEqual(['A','B'])
+    expect(result.notice).toContain('重新导入')
   })
   it('已清空的新版记录不可再从旧版恢复',()=>{
     expect(load({[old]:state,[key]:{...state,enrolled:[]}}).saved?.enrolled).toEqual([])
@@ -55,4 +61,11 @@ it('选课判定按实际拒绝原因返回唯一结果',()=>{
   expect(decideSelection(math,state,[{...math,id:'B'}],true,1,null).counter).toBe('mathHeld')
   expect(decideSelection(c,{...state,enrolled:['A']},[c],false,0,null).counter).toBe('duplicate')
   expect(decideSelection(c,{...state,countdownEndsAt:Date.now()+10000},[],false,0,null).counter).toBe('early')
+})
+
+it('拒绝零周、越界或倒序范围和无效节次，保留待定与边界值',()=>{
+  for(const text of ['0周 星期一 1','0-2单周 星期一 1','1-54周 星期一 1','3-1周 星期一 1','1周 星期一 0','1周 星期一 1-13','周一第0012节第(1)周','周一第0113节第(1)周'])
+    expect(()=>parseTime(text),text).toThrow()
+  expect(parseTime('待定')).toEqual([])
+  expect(parseTime('53周 星期日 12')).toEqual([{day:7,period:12,weeks:[53]}])
 })
