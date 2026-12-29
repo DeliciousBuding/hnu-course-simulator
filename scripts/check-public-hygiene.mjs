@@ -24,7 +24,7 @@ const RULES = [
 ];
 
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
-const IGNORE_DIRS = new Set(['node_modules', '.git', 'data', '.local', 'target', 'test-results', 'playwright-report']);
+const IGNORE_DIRS = new Set(['node_modules', '.git', 'data', '.local', 'target', 'test-results', 'playwright-report', 'hnu_query']);
 
 function loadNeedles(relPath) {
   const full = path.join(process.env.HNU_CHECK_DIR || path.join(ROOT, 'data'), path.basename(relPath));
@@ -66,7 +66,15 @@ for (const file of files) {
       hits.push(rel + ': 分发文件与公开入口不一致');
     }
     const embedded = /<script id="catalog" type="application\/json">([\s\S]*?)<\/script>/.exec(text);
-    if (!embedded || JSON.parse(embedded[1]) !== null) hits.push(rel + ': 公开版只能包含生成的示例数据');
+    if (!embedded) {
+      hits.push(rel + ': 缺少课程目录数据');
+    } else {
+      let catalog;
+      try { catalog = JSON.parse(embedded[1]); } catch { catalog = null; }
+      if (!catalog || !Array.isArray(catalog.courses) || !catalog.courses.length) {
+        hits.push(rel + ': 课程目录数据无效');
+      }
+    }
   }
 
   for (const needle of piiNeedles) {

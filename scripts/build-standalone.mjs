@@ -28,10 +28,10 @@ if (values.catalog) {
     ids.add(c.id);
   }
   term = data.term;
-  const marker = '<script id="catalog" type="application/json">null</script>';
-  if (!source.includes(marker)) throw Error('未找到课表插入位置');
+  const marker = /(<script id="catalog" type="application\/json">).*?(<\/script>)/s;
+  if (!marker.test(source)) throw Error('未找到课表插入位置');
   const json = JSON.stringify(data).replaceAll('<', '\\u003c');
-  html = source.replace(marker, () => marker.replace('null', () => json));
+  html = source.replace(marker, (_, open, close) => open + json + close);
 }
 const out = join(root, values.catalog ? '.local' : 'dist');
 mkdirSync(out, { recursive: true });

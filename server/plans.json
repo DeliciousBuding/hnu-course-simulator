@@ -2,7 +2,7 @@
   "plans": [
     {
       "version": "2024",
-      "majorCodes": ["0803"],
+      "majorCodes": ["0801"],
       "majorNames": ["计算机科学与技术"],
       "requiredCredits": 161,
       "categories": [

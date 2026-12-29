@@ -5,6 +5,8 @@ test-results/
 playwright-report/
 /data/
 /.local/
+# 本地并列的 hnu_query 副本是独立仓库，不进本仓库（见 README 的服务端依赖说明）
+/hnu_query/
 *.log
 *.env
 *.xlsx

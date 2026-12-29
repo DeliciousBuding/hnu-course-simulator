@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 const first = (page:Page) => page.locator('#candidates button').first();
+const totalFromLabel = async (page:Page) => Number((await page.locator('#count').textContent())?.replace(/[^0-9]/g, '') || 0);
 async function enter(page: Page, mode='normal') {
   await page.goto('/hnu-course-simulator/');
   await expect(page.locator('#workspace')).toBeHidden();
@@ -28,6 +29,7 @@ test('三种场景入口、六个分类、翻页、筛选和重置', async ({pag
   await page.locator('#next').click();
   await expect(page.locator('#candidates tr')).toHaveCount(20);
   await page.locator('#prev').click();
+  const allTotal = await totalFromLabel(page);
   for (const tab of await page.getByRole('tab').all()) {
     await tab.click();
     await expect(first(page)).toBeVisible();
@@ -37,14 +39,17 @@ test('三种场景入口、六个分类、翻页、筛选和重置', async ({pag
   await page.locator('[name=skjc]').selectOption('1');
   await page.locator('[name=endJc]').selectOption('2');
   await page.getByRole('button',{name:'查询',exact:true}).click();
-  await expect(page.locator('#candidates tr')).toHaveCount(4);
+  const filteredTotal = await totalFromLabel(page);
+  expect(filteredTotal).toBeGreaterThan(0);
+  expect(filteredTotal).toBeLessThan(allTotal);
+  await expect(page.locator('#candidates tr')).toHaveCount(Math.min(20, filteredTotal));
   await page.getByRole('button',{name:'重置'}).click();
   await page.locator('[name=kcxx]').fill('C++程序设计语言');
   await page.locator('[name=kcxx]').press('Enter');
   await expect(page.locator('#candidates tr')).toHaveCount(1);
   await expect(page.locator('#candidates')).toContainText('C++');
   await page.getByRole('button',{name:'重置'}).click();
-  await expect(page.locator('#candidates tr')).toHaveCount(100);
+  await expect(page.locator('#candidates tr')).toHaveCount(Math.min(20, allTotal));
   await page.getByRole('button',{name:'返回轮次'}).click();
   await expect(page.locator('#entry')).toBeVisible();
 });

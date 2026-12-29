@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "preview": "node scripts/preview-site.mjs",
-    "server": "sh -c 'export PATH=\"$HOME/.cargo/bin:$PATH\"; cargo run --manifest-path server/Cargo.toml'",
-    "server:check": "sh -c 'export PATH=\"$HOME/.cargo/bin:$PATH\"; cargo check --manifest-path server/Cargo.toml'",
+    "server": "scripts/start-server-direct.sh",
+    "server:direct": "scripts/start-server-direct.sh",
+    "server:check": "sh -c 'export PATH=\"$HOME/.cargo/bin:$PATH\" SDKROOT=\"${SDKROOT:-/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk}\"; cargo check --manifest-path server/Cargo.toml'",
     "test": "node --test tests/build.test.mjs",
     "build": "node scripts/build-standalone.mjs",
     "build:standalone": "node scripts/build-standalone.mjs",
