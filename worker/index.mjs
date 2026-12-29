@@ -10,21 +10,34 @@ const headers = {
   'X-Content-Type-Options':'nosniff'
 };
 
-const issuePattern=/^[a-f0-9]{8}\/(js|promise)\/(TypeError|ReferenceError|RangeError|SyntaxError|SecurityError|InvalidStateError|NotSupportedError|AbortError|Other)\/(init|entry|courses|loading|classes|import|settings|seats|confirm)\/[sml]\/(0|[1-9]\d{0,3})$/;
+const issuePattern=/^[a-f0-9]{8}\/(js|promise|react)\/(TypeError|ReferenceError|RangeError|SyntaxError|SecurityError|InvalidStateError|NotSupportedError|AbortError|Other)\/(init|entry|courses|loading|classes|import|settings|seats|confirm)\/[sml]\/(0|[1-9]\d{0,3})(?:\/(0|[1-9]\d{0,6}))?$/;
 const reportIssue=`INSERT INTO client_errors(day,build,kind,error_type,phase,screen,line,hits)
   VALUES (?,?,?,?,?,?,?,?) ON CONFLICT DO UPDATE SET hits=hits+excluded.hits`;
 
+const reportSite=`INSERT INTO error_sites(day,build,kind,error_type,phase,screen,line,col,hits)
+  VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT DO UPDATE SET hits=hits+excluded.hits`;
+const reportMetric=`INSERT INTO build_metrics(day,build,metric,hits) VALUES (?,?,?,?)
+  ON CONFLICT DO UPDATE SET hits=hits+excluded.hits`;
+const metricPattern=/^(loadScript|loadStyle|loadCatalog|bootFailed|migrated|migrationFailed|reviewNeeded|storageFailed|(open|enter|query|page|sync)_(fast|medium|slow|long))$/;
+
 function valid(data) {
   if (!data || typeof data!=='object' || Array.isArray(data)) return false;
+  if ('build' in data && (typeof data.build!=='string'||!/^[a-f0-9]{8}$/.test(data.build))) return false;
+  if ('metrics' in data) {
+    if (!data.build||!data.metrics||typeof data.metrics!=='object'||Array.isArray(data.metrics)) return false;
+    const metrics=Object.entries(data.metrics);
+    if (!metrics.length||metrics.length>28||metrics.some(([key,n])=>
+      !metricPattern.test(key)||!Number.isSafeInteger(n)||n<1||n>100)) return false;
+  }
   if ('issues' in data) {
     if (!data.errors || !data.issues || typeof data.issues!=='object' || Array.isArray(data.issues)) return false;
     const entries=Object.entries(data.issues);
     if (!entries.length || entries.length>4 ||
-        entries.some(([key,n])=>!issuePattern.test(key) || !Number.isSafeInteger(n) || n<1) ||
+        entries.some(([key,n])=>!issuePattern.test(key) || (data.build && !key.startsWith(data.build+'/')) || !Number.isSafeInteger(n) || n<1) ||
         entries.reduce((sum,[,n])=>sum+n,0)>data.errors) return false;
   }
-  const keys=Object.keys(data).filter(key=>key!=='issues');
-  if (!keys.length || keys.some(k=>!fields.includes(k) || !Number.isSafeInteger(data[k]) ||
+  const keys=Object.keys(data).filter(key=>!['issues','build','metrics'].includes(key));
+  if ((!keys.length && !data.metrics) || keys.some(k=>!fields.includes(k) || !Number.isSafeInteger(data[k]) ||
       data[k]<1 || data[k]>(k==='seconds'?86400:k==='views'?1:100))) return false;
   const outcomes=['successes','conflicts','full','creditCap','contested','rejected','silent'];
   return outcomes.reduce((sum,k)=>sum+(data[k]||0),0)<=(data.attempts||0) &&
@@ -52,12 +65,21 @@ export default {
         if (!length || length>1024) return reply(413);
         const data=await request.json().catch(()=>null);
         if (!valid(data)) return reply(400);
-        const daily=env.DB.prepare(insert).bind(day,...fields.map(k=>data[k]||0));
-        if (data.issues) {
-          const details=Object.entries(data.issues).map(([key,n])=>
-            env.DB.prepare(reportIssue).bind(day,...key.split('/'),n));
-          await env.DB.batch([daily,...details]);
-        } else await daily.run();
+        const writes=[];
+        if (fields.some(k=>data[k])) writes.push(env.DB.prepare(insert).bind(day,...fields.map(k=>data[k]||0)));
+        for (const [key,n] of Object.entries(data.issues||{})) {
+          const parts=key.split('/');
+          writes.push(env.DB.prepare(parts.length===7?reportSite:reportIssue).bind(day,...parts,n));
+        }
+        if (data.build) {
+          const metrics={...data.metrics};
+          if (data.views) metrics.views=data.views;
+          if (data.errors) metrics.errors=data.errors;
+          for (const [name,n] of Object.entries(metrics))
+            writes.push(env.DB.prepare(reportMetric).bind(day,data.build,name,n));
+        }
+        if (writes.length===1) await writes[0].run();
+        else await env.DB.batch(writes);
         if (!data.views) return reply(204);
       }
       const result=await env.DB.prepare(`SELECT

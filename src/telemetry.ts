@@ -3,7 +3,7 @@ import { $ } from './dom'
 export function initUsage(){
   const noop=()=>{};
   if (location.origin!=='https://deliciousbuding.github.io' || !['/hnu-course-simulator/','/hnu-course-simulator/index.html'].includes(location.pathname))
-    return {count:noop,start:noop,end:noop};
+    return {count:noop,start:noop,end:noop,metric:noop,timing:noop,react:noop,flush:noop};
   const endpoint='https://hnu-stats.delicious233.com/stats';
   const pref='hnu-simulator:usage';
   const opt=$('usage-opt');
@@ -22,12 +22,35 @@ export function initUsage(){
     batch[key]=Math.min((Number(batch[key])||0)+n,key==='seconds'?86400:key==='views'?1:100);
     if (!timer) timer=setTimeout(flush,20000);
   }
+  function metric(key:string) {
+    if (!enabled()) return;
+    const metrics=(batch.metrics??={}) as Record<string,number>;
+    metrics[key]=Math.min(100,(metrics[key]||0)+1);
+    if (!timer) timer=setTimeout(flush,20000);
+  }
+  function timing(action:'open'|'enter'|'query'|'page'|'sync',since:number) {
+    if (!enabled() || document.hidden) return;
+    requestAnimationFrame(()=>{
+      if (document.hidden) return;
+      const ms=performance.now()-since;
+      metric(action+'_'+(ms<50?'fast':ms<100?'medium':ms<200?'slow':'long'));
+    });
+  }
+  function send(body:string) {
+    try { fetch(endpoint,{...options,method:'POST',body,keepalive:true}).catch(noop); } catch {}
+  }
   function flush() {
     clearTimeout(timer);timer=0;
     if (!enabled() || !Object.keys(batch).length) return;
-    const body=JSON.stringify(batch);
+    // Fixed ASCII fields only. Keep attempt/outcome and error/detail pairs together.
+    const body=JSON.stringify({build,...batch});
+    const {metrics,...counts}=batch;
     batch={};
-    try { fetch(endpoint,{...options,method:'POST',body,keepalive:true}).catch(noop); } catch {}
+    if (body.length<=1024) send(body);
+    else {
+      send(JSON.stringify({build,...counts}));
+      if (metrics) send(JSON.stringify({build,metrics}));
+    }
   }
   function pause() {
     if (since) count('seconds',Math.max(0,Math.round((performance.now()-since)/1000)));
@@ -48,7 +71,7 @@ export function initUsage(){
     try {
       const day=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
       const last=localStorage.getItem(pref+':day');
-      const data={views:1,[innerWidth<=600?'smallScreen':innerWidth<=1024?'mediumScreen':'largeScreen']:1};
+      const data={build,views:1,[innerWidth<=600?'smallScreen':innerWidth<=1024?'mediumScreen':'largeScreen']:1};
       if (last!==day) data.browserDays=1;
       if (!last) data.firstVisits=1;
       const res=await fetch(endpoint,{...options,method:'POST',body:JSON.stringify(data),
@@ -90,26 +113,35 @@ export function initUsage(){
   window.addEventListener('pageshow',resume);
   // Only fixed labels and the line of our own app script leave the browser.
   const build=document.getElementById('catalog')!.dataset.build||'00000000';
-  function diagnose(event:ErrorEvent|PromiseRejectionEvent) {
+  function diagnose(event:ErrorEvent|PromiseRejectionEvent|{react:unknown}) {
     if (!enabled() || Number(batch.errors)>=100) return;
     count('errors');
     try {
       const promise='reason' in event;
-      const err=promise?event.reason:event.error;
+      const react='react' in event;
+      const err=react?event.react:promise?event.reason:event.error;
       const type=['TypeError','ReferenceError','RangeError','SyntaxError','SecurityError','InvalidStateError','NotSupportedError','AbortError'].includes(err?.name)?err.name:'Other';
       const file=document.querySelector<HTMLScriptElement>('script[type=module][src]')?.src || location.href.split('#')[0];
-      let line=!promise && event.filename===file?event.lineno:0;
-      if (!line && typeof err?.stack==='string') {
-        const frame=err.stack.split('\n',12).find((s:string)=>s.includes(file+':'));
-        line=Number(frame?.split(file+':')[1]?.match(/^(\d+):/)?.[1])||0;
+      const own=!react && !promise && event.filename===file;
+      let line=own?event.lineno:0, col=own?event.colno:0;
+      if ((!line||!col) && typeof err?.stack==='string') {
+        for(const frame of err.stack.split('\n',12)) {
+          const pos=frame.indexOf(file+':');
+          if(pos<0 || (pos && !/[\s(@]/.test(frame[pos-1]))) continue;
+          const site=frame.slice(pos+file.length+1).match(/^(\d+):(\d+)\)?\s*$/);
+          if(site && (!line||line===Number(site[1]))) {
+            line=Number(site[1]); col=Number(site[2]); break;
+          }
+        }
       }
-      if (!Number.isInteger(line) || line<0 || line>9999) line=0;
+      if (!Number.isInteger(line) || line<1 || line>9999) line=0;
+      if (!line || !Number.isInteger(col) || col<1 || col>9999999) col=0;
       const dialog=document.querySelector('dialog[open]')?.id||'';
       const phase=['classes','import','settings','seats','confirm'].includes(dialog)?dialog:
-        document.readyState==='loading'?'init':!$('entry').hidden?'entry':
+        document.body.hasAttribute('data-loading')?'init':!$('entry').hidden?'entry':
         $('tableDivWarp').getAttribute('aria-busy')==='true'?'loading':'courses';
       const size=innerWidth<=600?'s':innerWidth<=1024?'m':'l';
-      const key=[build,promise?'promise':'js',type,phase,size,line].join('/');
+      const key=[build,react?'react':promise?'promise':'js',type,phase,size,line,col].join('/');
       const issues=(batch.issues??={}) as Record<string,number>;
       if (issues[key] || Object.keys(issues).length<4) issues[key]=Math.min(100,(issues[key]||0)+1);
     } catch {} // A broken error object must not break the page.
@@ -118,5 +150,5 @@ export function initUsage(){
   window.addEventListener('unhandledrejection',diagnose);
   $('download').addEventListener('click',()=>{count('downloads');flush();});
   apply();
-  return {count,start,end};
+  return {count,start,end,metric,timing,flush,react:(error:unknown)=>diagnose({react:error})};
 }

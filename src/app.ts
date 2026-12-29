@@ -1,7 +1,7 @@
 import { createCatalog,gradeOf,isMath,type Plan } from './domain/catalog'
 import { totalCredits,decideSelection,simulate } from './domain/selection'
 import { $ } from './dom'
-import { initUsage } from './telemetry'
+import type { initUsage } from './telemetry'
 import { labels, hash32, type Catalog, type Course, type Practice } from './domain/model'
 import { demoCatalog } from './domain/demo'
 import { slotsOverlap, fmtSksj, DAY_CN } from './domain/time'
@@ -9,8 +9,7 @@ import { parseTime, importRows } from './domain/import'
 import { signatures, loadPractice } from './storage'
 import { createViews } from './ui/views'
 
-export function start(embedded:Catalog|null) {
-const usage=initUsage();
+export function start(embedded:Catalog|null,usage:ReturnType<typeof initUsage>) {
 
 
 const modes:Record<string,string[]> = {
@@ -44,6 +43,7 @@ let migrating=false;
 try {
   const {saved,notice}=loadPractice(localStorage,storageKey,courses,byId);
   migrationNote=notice||'';
+  if(notice) usage.metric('reviewNeeded');
   migrating=!!saved&&!localStorage.getItem(storageKey);
   if (saved && Array.isArray(saved.enrolled) && Array.isArray(saved.extras)) {
     state = {...state,...saved,seatVersion};
@@ -51,7 +51,10 @@ try {
     if (saved.seatVersion!==seatVersion) state.remaining={};
     if (saved.seatVersion==null && saved.maxCredits===26.5 && term==='2026-2027-2') state.maxCredits=26.75;
   }
-} catch {}
+} catch {
+  usage.metric('migrationFailed');
+  migrationNote='练习记录读取失败，请检查浏览器存储设置。';
+}
 function findCourse(id:string) { return byId.get(id) || state.extras.find(c => c.id === id)!; }
 state.enrolled = state.enrolled.filter(id => findCourse(id));
 const ownerKey=storageKey+':active';
@@ -98,8 +101,9 @@ function save() {
     const snapshot=unconfirmed||state;
     snapshot.signatures=signatures(snapshot.enrolled,byId);
     localStorage.setItem(storageKey,JSON.stringify(snapshot));
+    return true;
   }
-  catch { $('source-note').textContent = '浏览器存储不可用，本次练习不会持久保存。'; }
+  catch { usage.metric('storageFailed'); $('source-note').textContent = '浏览器存储不可用，本次练习不会持久保存。'; return false; }
 }
 function record(text:string) {
   state.records.unshift({at: Date.now(),text});
@@ -387,9 +391,11 @@ async function syncSelection(late=false) {
     $('workspace').classList.remove('syncing');
     table.removeAttribute('aria-busy');
   }
+  const started=performance.now();
   const {scrollLeft,scrollTop}=table;
   drawAll(late);
   table.scrollTo(scrollLeft,scrollTop);
+  usage.timing('sync',started);
 }
 function resetQuery() {
   searchNumber++;
@@ -538,12 +544,14 @@ const classSearch=$('class-name'), classOptions=$('class-names');
 let previewGroup='', classMatches:string[]=[];
 function openClasses() {
   if (pending()) return;
+  const started=performance.now();
   classSearch.value=state.group||'';
   $('forget-class').hidden=!state.group;
   filterClasses();
   $('classes').showModal();
   classSearch.focus();
   classSearch.select();
+  usage.timing('open',started);
 }
 function appendClasses() {
   const start=classOptions.childElementCount;
@@ -919,6 +927,7 @@ async function enter() {
     button.textContent='进入选课';
     button.disabled=false;
   }
+  const started=performance.now();
   usage.start(state.scenario);
   document.body.classList.add('practicing');
   $('entry').hidden=true; $('workspace').hidden=false;
@@ -927,6 +936,7 @@ async function enter() {
   if ($('lock-entry').checked) { countdown(); $('lock-entry').checked=false; }
   else tick();
   setTab(labels[0]); stats(); drawResults(); window.scrollTo(0,0);
+  usage.timing('enter',started);
 }
 function back() {
   if (pending()) return;
@@ -1083,20 +1093,24 @@ async function searchCourses(auto:boolean) {
   }
   $('tableDivWarp').scrollTo(0,0);
   if (state.scenario==='normal' && page===1 && query?.toString()===q.toString()) return;
+  const started=performance.now();
   query=q; page=1; drawCandidates();
+  usage.timing('query',started);
 }
 filters.querySelector<HTMLButtonElement>('[type=reset]')!.onclick=e=>{ e.preventDefault(); resetQuery(); };
 function goToPage(number:number) {
+  const started=performance.now();
   page=number;
   $('tableDivWarp').scrollTop=0;
   drawCandidates();
+  usage.timing('page',started);
 }
 $('prev').onclick=()=>goToPage(page-1);
 $('next').onclick=()=>goToPage(page+1);
 $('size').onchange=()=>goToPage(1);
 $('pageNumber').onchange=e=>goToPage(Math.trunc(+$('pageNumber').value)||1);
 const {renderModes,renderRows,renderSelected,drawSchedule,setQueued}=createViews({
-  details,component,componentNote,seatInfo,courseInfo,remainOf,conflictName,drop,enroll,
+  onError:usage.react,details,component,componentNote,seatInfo,courseInfo,remainOf,conflictName,drop,enroll,
   extra:c=>!!currentPlan && tab===labels[0] && c.category==='专业选修' && !currentPlan.audience.has(c),
   color:c=>special[c.code]==='ideology'?'optional':courseTab(c)===labels[0]?'':'alt',
   canDrop:c=>!mathRound()||isMath(c),
@@ -1112,7 +1126,7 @@ $('download').hidden=location.protocol==='file:' || !$('catalog').dataset.downlo
 $('download').href=$('catalog').dataset.download||'';
 $('download').download='hnu-选课模拟器-'+term+'.html';
 stats();
-if(migrating) save();
+if(migrating) usage.metric(save()?'migrated':'migrationFailed');
 document.addEventListener('visibilitychange',tick);
 setInterval(rushTick,2200);
 setInterval(()=>{ if (owner && !expired) checkSession(); },1000);

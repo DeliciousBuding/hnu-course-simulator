@@ -36,8 +36,10 @@ const json=JSON.stringify(data)
 const marker='<script id="catalog" type="application/json">null</script>'
 if(!html.includes(marker)) throw Error('缺少清单入口')
 const path=data?'data/catalog.'+sha(json).slice(0,20)+'.json':''
-const online=html.replace('</head>',path?'<link rel="preload" as="fetch" crossorigin href="./'+path+'">\n</head>':'</head>').replace(marker,()=>'<script id="catalog" type="application/json" data-build="'+buildId+'" data-term="'+term+'" data-download="'+link+'" data-src="'+(path?'./'+path:'')+'">null</script>')
-  .replace("script-src 'self' 'unsafe-inline'","script-src 'self'")
+const guard=readFileSync('scripts/asset-errors.js','utf8').replaceAll('\r\n','\n').replace('BUILD_ID',buildId)
+const guardHash=createHash('sha256').update(guard).digest('base64')
+const online=html.replace('<title>',()=>'<script>'+guard+'</script>\n<title>').replace('</head>',path?'<link rel="preload" as="fetch" crossorigin href="./'+path+'">\n</head>':'</head>').replace(marker,()=>'<script id="catalog" type="application/json" data-build="'+buildId+'" data-term="'+term+'" data-download="'+link+'" data-src="'+(path?'./'+path:'')+'">null</script>')
+  .replace("script-src 'self' 'unsafe-inline'","script-src 'self' 'sha256-"+guardHash+"'")
 const offline=html.replace(/<script type="module"[^>]* src="[^"]+"><\/script>/,()=>'<script type="module">'+js.replace(/<\/script/gi,'<\\/script')+'</script>')
   .replace(/<link rel="stylesheet"[^>]* href="\.\/([^"]+)">/g,(_,key)=>'<style>'+assets.get(key)+'</style>')
   .replace(marker,()=>marker.replace('null',()=>json.replaceAll('<','\\u003c')))

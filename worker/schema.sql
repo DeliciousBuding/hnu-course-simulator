@@ -44,3 +44,28 @@ CREATE TABLE IF NOT EXISTS client_errors (
   hits INTEGER NOT NULL,
   PRIMARY KEY(day,build,kind,error_type,phase,screen,line)
 ) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS build_metrics (
+  day TEXT NOT NULL,
+  build TEXT NOT NULL,
+  metric TEXT NOT NULL,
+  hits INTEGER NOT NULL,
+  PRIMARY KEY(day,build,metric)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS error_sites (
+  day TEXT NOT NULL,
+  build TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  error_type TEXT NOT NULL,
+  phase TEXT NOT NULL,
+  screen TEXT NOT NULL,
+  line INTEGER NOT NULL,
+  col INTEGER NOT NULL,
+  hits INTEGER NOT NULL,
+  PRIMARY KEY(day,build,kind,error_type,phase,screen,line,col)
+) WITHOUT ROWID;
+
+CREATE VIEW IF NOT EXISTS all_client_errors AS
+  SELECT day,build,kind,error_type,phase,screen,line,0 AS col,hits FROM client_errors
+  UNION ALL SELECT day,build,kind,error_type,phase,screen,line,col,hits FROM error_sites;

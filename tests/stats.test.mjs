@@ -66,3 +66,21 @@ test('client errors aggregate by source site without exposing details on GET',as
   assert.equal(db.prepare('SELECT SUM(errors) AS n FROM daily').get().n,5);
   assert.deepEqual(await (await call()).json(),{today:0,total:0});
 });
+
+test('build counts, timing buckets and source columns aggregate without changing legacy counts',async t=>{
+  const {call,db}=api(t);
+  const build='abcd1234', key=build+'/react/TypeError/courses/l/20/';
+  await call({build,views:1,browserDays:1,firstVisits:1});
+  for (const col of [8,8,12]) {
+    assert.equal((await call({build,errors:1,issues:{[key+col]:1},metrics:{page_fast:2,migrated:1}})).status,204);
+  }
+  assert.equal((await call({build,metrics:{loadScript:1}})).status,204);
+  assert.equal((await call({errors:1,issues:{[key.slice(0,-1)]:1}})).status,204);
+  assert.deepEqual(db.prepare('select col,hits from all_client_errors order by col').all().map(r=>[r.col,r.hits]),[[0,1],[8,2],[12,1]]);
+  assert.deepEqual(Object.fromEntries(db.prepare('select metric,hits from build_metrics').all().map(r=>[r.metric,r.hits])),
+    {views:1,errors:3,page_fast:6,migrated:3,loadScript:1});
+  for (const bad of [{build},{build:'private',views:1},{build,metrics:{views:1}},{metrics:{loadStyle:1}},
+    {build,metrics:{loadStyle:101}},{build,metrics:{user:'a'}},{build,errors:1,issues:{[key+'12345678']:1}},
+    {build:'aaaaaaaa',errors:1,issues:{[key+'3']:1}}]) assert.equal((await call(bad)).status,400);
+  assert.deepEqual(await (await call()).json(),{today:1,total:1});
+});

@@ -1,4 +1,4 @@
-import { memo, type ReactNode } from 'react'
+import { Component, memo, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import * as Roving from '@radix-ui/react-roving-focus'
@@ -7,6 +7,7 @@ import { fmtSksj } from '../domain/time'
 import type { Course, Teaching } from '../domain/model'
 
 interface Actions {
+  onError(error:unknown):void
   details(c:Course):Teaching
   component(c:Course):string
   componentNote(c:Course,selected:Course[]):string
@@ -23,9 +24,23 @@ interface Actions {
   empty():string
 }
 
-function region(id:string) {
+class RegionBoundary extends Component<{children:ReactNode;table:boolean;report:(error:unknown)=>void}> {
+  state={failed:false,previous:this.props.children}
+  static getDerivedStateFromProps(props:{children:ReactNode},state:{previous:ReactNode}){
+    return props.children===state.previous?null:{failed:false,previous:props.children}
+  }
+  static getDerivedStateFromError(){return {failed:true}}
+  componentDidCatch(error:Error){this.props.report(error)}
+  render(){
+    if(!this.state.failed) return this.props.children
+    const retry=<button onClick={()=>this.setState({failed:false})}>显示失败，点击重试</button>
+    return this.props.table?<tr><td className="empty" colSpan={13}>{retry}</td></tr>:retry
+  }
+}
+
+function region(id:string,report:Actions['onError']) {
   const root=createRoot($(id))
-  return (view:ReactNode)=>flushSync(()=>root.render(view))
+  return (view:ReactNode)=>flushSync(()=>root.render(<RegionBoundary table={id!=='modes'} report={report}>{view}</RegionBoundary>))
 }
 function cell(value:string|undefined,kind='clamp') {
   return <td className={kind} title={value||''} tabIndex={value?-1:undefined}>{value}</td>
@@ -103,7 +118,7 @@ function Timetable({courses,api}:{courses:Course[],api:Actions}) {
 
 // Render into the existing table sections so browser table layout and scroll anchors stay intact.
 export function createViews(api:Actions) {
-  const modes=region('modes'), rows=region('candidates'), results=region('enrolled'), schedule=region('schedule')
+  const modes=region('modes',api.onError), rows=region('candidates',api.onError), results=region('enrolled',api.onError), schedule=region('schedule',api.onError)
   let current:Omit<RowProps,'queued'>[]=[], waiting=false, pending:string|null=null
   function renderPage() {
     rows(current.length?current.map(row=><CourseRow key={row.c.id} {...row} queued={pending===row.c.id}/>):

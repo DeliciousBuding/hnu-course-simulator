@@ -66,9 +66,21 @@ ORDER BY day DESC;
 先在 D1 执行最新的 `worker/schema.sql`，再部署 Worker，最后发布 Pages。旧页面仍可只上报 errors 总数。新页面的异常在原有批次内发送，D1 将当日同一位置的次数合并；无异常的批次不写明细表。
 
 ```sql
-SELECT day, build, kind, error_type, phase, screen, line, hits
-FROM client_errors
+SELECT day, build, kind, error_type, phase, screen, line, col, hits
+FROM all_client_errors
 ORDER BY day DESC, hits DESC LIMIT 30;
 ```
 
-版本号取构建后入口脚本 SHA-256 的前 8 位，与用户无关。只汇总该脚本的行号，0 表示无法定位。用同一提交构建的 `.local/maps/<版本号>.map` 辅助排查，不发布源映射。screen 的 s、m、l 对应三档窗口宽度，kind 为 js 或 promise。明细有数量上限。
+版本号取入口脚本 SHA-256 的前 8 位。行列从 1 开始，0 表示未知。保留 .local/maps 下对应版本的源映射，仅在本地用 Node SourceMap.findEntry(line-1,col-1) 反查。旧记录不补造列号。screen 的 s、m、l 对应三档窗口宽度，kind 为 js、promise 或 react。只记录预设错误类型和阶段，不上传原文、URL、堆栈或组件树。
+
+升级时先执行 worker/schema.sql 新增的 build_metrics、error_sites 与 all_client_errors，再部署兼容旧请求的 Worker，最后发布前端。旧 client_errors 继续接收旧版明细。新表只按北京时间日、版本和指标聚合，views 是浏览次数，不能用于推算按版本去重人数。旧版没有版本浏览量。加载和存档指标按事件计次，失败时浏览器可能也无法联网。
+
+~~~sql
+SELECT day,build,metric,hits FROM build_metrics
+WHERE day >= date('now','+8 hours','-6 days')
+ORDER BY day DESC,build,metric;
+~~~
+
+- loadScript、loadStyle、loadCatalog、bootFailed 分别表示入口脚本、样式表、课程清单、应用初始化失败。
+- migrated 是旧存档写入成功，migrationFailed 是读取或迁移失败，reviewNeeded 是需要核对，storageFailed 是保存失败。一个失败可能同时影响迁移和保存。
+- open、enter、query、page、sync 依次表示打开选班、进入选课、应用查询、翻页和同步选退课。只计前台从处理开始到下一帧回调的耗时，不含模拟等待，不能当作完整绘制或网络耗时。后缀 fast、medium、slow、long 分别是小于 50、50 至不足 100、100 至不足 200、至少 200 毫秒。

@@ -31,12 +31,12 @@ test('线上匿名统计只发送计数，关闭后刷新也不再上报',async 
   await page.locator('[data-action=back]').click();
   await expect.poll(()=>writes.length).toBe(2);
   const screen=await page.evaluate(()=>innerWidth<=600?'smallScreen':innerWidth<=1024?'mediumScreen':'largeScreen');
-  expect(writes).toContainEqual({views:1,firstVisits:1,browserDays:1,[screen]:1});
+  expect(writes).toContainEqual({build:expect.stringMatching(/^[a-f0-9]{8}$/),views:1,firstVisits:1,browserDays:1,[screen]:1});
   expect(writes).toContainEqual(expect.objectContaining({normal:1,presets:1}));
   await expect(page.locator('#usage-line')).toHaveText('今日访问约 3 人 · 累计访问约 8 人');
   await page.reload();
   await expect(page.locator('#usage-line')).toBeVisible();
-  expect(writes.at(-1)).toEqual({views:1,[screen]:1});
+  expect(writes.at(-1)).toEqual({build:expect.any(String),views:1,[screen]:1});
   await page.locator('[data-action=settings]').click();
   await page.locator('#usage-opt').selectOption('off');
   await page.reload();
@@ -97,7 +97,7 @@ test('频繁操作合并为一次上报，结束时补交剩余计数',async({pa
   expect(writes).toHaveLength(1);
   await page.clock.fastForward(5000);
   await expect.poll(()=>writes.length).toBe(2);
-  expect(writes[1]).toEqual({normal:1,refreshes:3});
+  expect(writes[1]).toMatchObject({normal:1,refreshes:3,build:expect.any(String)});
   await page.locator('[data-action=back]').click();
   await expect.poll(()=>writes.length).toBe(3);
   expect(writes[2].seconds).toBeGreaterThanOrEqual(20);
@@ -118,7 +118,7 @@ test('错误按类别与行号合并，过滤原文和其他站点位置，关�
     const file=document.querySelector<HTMLScriptElement>('script[type=module][src]')!.src;
     const error=new TypeError('private-value');
     error.stack='TypeError: private-value\n at f ('+file+':127:9)';
-    for(let i=0;i<2;i++) window.dispatchEvent(new ErrorEvent('error',{filename:file,lineno:94,error,message:'private-value'}));
+    for(let i=0;i<2;i++) window.dispatchEvent(new ErrorEvent('error',{filename:file,lineno:94,colno:345,error,message:'private-value'}));
     window.dispatchEvent(new PromiseRejectionEvent('unhandledrejection',{promise:Promise.resolve(),reason:error}));
     window.dispatchEvent(new ErrorEvent('error',{filename:'https://external.invalid/test',lineno:75,message:'private-value'}));
     window.dispatchEvent(new Event('pagehide'));
@@ -129,9 +129,9 @@ test('错误按类别与行号合并，过滤原文和其他站点位置，关�
   const build=Object.keys(writes[1].issues)[0].split('/')[0];
   expect(build).toMatch(/^[a-f0-9]{8}$/);
   expect(writes[1].issues).toEqual({
-    [build+'/js/TypeError/classes/s/94']:2,
-    [build+'/promise/TypeError/classes/s/127']:1,
-    [build+'/js/Other/classes/s/0']:1,
+    [build+'/js/TypeError/classes/s/94/345']:2,
+    [build+'/promise/TypeError/classes/s/127/9']:1,
+    [build+'/js/Other/classes/s/0/0']:1,
   });
   expect(JSON.stringify(writes)).not.toMatch(/private-value|external|https:/);
   await page.keyboard.press('Escape');
@@ -142,3 +142,85 @@ test('错误按类别与行号合并，过滤原文和其他站点位置，关�
   await page.reload();
   expect(writes).toHaveLength(2);
 });
+
+for(const [kind,pattern] of [['loadScript','**/assets/*.js'],['loadStyle','**/assets/*.css'],['loadCatalog','**/broken.json']] as const) {
+  test(kind+' 失败只上报类别，关闭后静默',async({page})=>{
+    const writes:Record<string,unknown>[]=[]
+    await mockSite(page)
+    if(kind==='loadCatalog') {
+      const {readFileSync}=await import('node:fs')
+      await page.route(site,r=>r.fulfill({contentType:'text/html; charset=utf-8',
+        body:readFileSync('dist/site/index.html','utf8').replace('data-src=""','data-src="./broken.json"')}))
+    }
+    await page.route(pattern,r=>r.abort())
+    await page.route(endpoint,r=>{
+      writes.push(r.request().postDataJSON())
+      return r.fulfill({json:{today:1,total:1},headers:{'access-control-allow-origin':new URL(site).origin}})
+    })
+    await page.goto(site)
+    await expect.poll(()=>writes.filter(v=>v.metrics)).toEqual([{build:expect.stringMatching(/^[a-f0-9]{8}$/),metrics:{[kind]:1}}])
+    if(kind!=='loadStyle') await expect(page.locator('#boot-message')).toContainText('加载失败')
+    await page.evaluate(()=>localStorage.setItem('hnu-simulator:usage','off'))
+    writes.length=0
+    await page.reload()
+    expect(writes).toEqual([])
+  })
+}
+
+test('交互只记录固定耗时档位，迁移写入后只报告一次',async({page})=>{
+  const writes:Record<string,any>[]=[]
+  await mockSite(page)
+  const {readFileSync}=await import('node:fs')
+  const term='2026-2027-2'
+  const data={term,courses:[{id:'private-id',code:'A',name:'private-name',tab:'主修选课',slots:[],credit:2}]}
+  const {hash32}=await import('../../src/domain/model')
+  const key='hnu-simulator:v1:'+term+':'+hash32(JSON.stringify(data.courses))
+  await page.addInitScript(key=>localStorage.setItem(key,JSON.stringify({enrolled:['private-id'],extras:[]})),key)
+  await page.route(site,r=>r.fulfill({contentType:'text/html; charset=utf-8',
+    body:readFileSync('dist/site/index.html','utf8').replace('data-src=""','data-src="./courses.json"')}))
+  await page.route('**/courses.json',r=>r.fulfill({json:data}))
+  await page.route(endpoint,r=>{
+    writes.push(r.request().postDataJSON())
+    return r.fulfill({json:{today:1,total:1},headers:{'access-control-allow-origin':new URL(site).origin}})
+  })
+  for(let i=0;i<2;i++){
+    await page.goto(site)
+    await page.locator('#enter').click()
+    await page.locator('[name=sfym]').check()
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+    await page.locator('[data-action=back]').click()
+    await expect.poll(()=>writes.filter(v=>v.normal).length).toBe(i+1)
+  }
+  const [first,second]=writes.filter(v=>v.normal)
+  expect(first.metrics.migrated).toBe(1)
+  expect(second.metrics.migrated).toBeUndefined()
+  for(const action of ['enter','query']) expect(Object.keys(second.metrics).some(k=>new RegExp('^'+action+'_(fast|medium|slow|long)$').test(k))).toBe(true)
+  expect(JSON.stringify(writes)).not.toContain('private-')
+})
+
+test('单个 React 区域出错后其余页面可用，切换分类可恢复',async({page})=>{
+  const writes:Record<string,any>[]=[]
+  await mockSite(page)
+  const {readFileSync}=await import('node:fs')
+  await page.route(site,r=>r.fulfill({contentType:'text/html; charset=utf-8',
+    body:readFileSync('dist/site/index.html','utf8').replace('data-src=""','data-src="./react.json"')}))
+  await page.route('**/react.json',r=>r.fulfill({json:{term:'2026-2027-2',courses:[
+    {id:'B',code:'B',tab:'主修选课',teacher:{private:'private-teacher'},name:'private-title',credit:1,slots:[]},
+    {id:'C',code:'C',tab:'通识选修课',teacher:'示例',name:'正常课堂',credit:1,slots:[]}
+  ]}}))
+  await page.route(endpoint,r=>{
+    writes.push(r.request().postDataJSON())
+    return r.fulfill({json:{today:1,total:1},headers:{'access-control-allow-origin':new URL(site).origin}})
+  })
+  await page.goto(site)
+  await page.locator('#enter').click()
+  await expect(page.locator('#candidates')).toContainText('显示失败')
+  await expect(page.locator('#schedule tr')).toHaveCount(5)
+  await page.getByRole('tab',{name:'通识选修课'}).click()
+  await expect(page.locator('#candidates')).toContainText('正常课堂')
+  await page.locator('[data-action=back]').click()
+  await expect.poll(()=>writes.some(w=>w.issues)).toBe(true)
+  const key=Object.keys(writes.find(w=>w.issues).issues)[0]
+  expect(key).toMatch(/\/react\/TypeError\/courses\/[sml]\/[1-9]\d*\/[1-9]\d*$/)
+  expect(JSON.stringify(writes)).not.toContain('private-')
+})

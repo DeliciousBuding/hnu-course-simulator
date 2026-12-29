@@ -23,7 +23,7 @@ export function loadPractice(store:Storage, key:string, courses:Course[], byId:M
   }
   if(!raw) return {}
   const saved:Practice=JSON.parse(raw)
-  if(!Array.isArray(saved?.enrolled)||!Array.isArray(saved.extras)) return {}
+  if(!Array.isArray(saved?.enrolled)||!Array.isArray(saved.extras)) throw Error('无效的练习记录')
   const extra=new Set(saved.extras.map(c=>c.id))
   const current=signatures(saved.enrolled,byId)
   const missing=saved.enrolled.filter(id=>!byId.has(id)&&!extra.has(id))
