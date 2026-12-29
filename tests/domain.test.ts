@@ -2,7 +2,9 @@ import { describe,expect,it } from 'vitest'
 import { parseTime,importRows } from '../src/domain/import'
 import { slotsOverlap,fmtSksj } from '../src/domain/time'
 import { hash32,type Course } from '../src/domain/model'
-import { decideSelection } from '../src/domain/selection'
+import { semesterPolicy } from '../src/domain/semester'
+import { seatModel } from '../src/domain/seats'
+import { decideSelection,simulate } from '../src/domain/selection'
 import type { Practice } from '../src/domain/model'
 import { loadPractice,signatures } from '../src/storage'
 
@@ -68,4 +70,38 @@ it('拒绝零周、越界或倒序范围和无效节次，保留待定与边界�
     expect(()=>parseTime(text),text).toThrow()
   expect(parseTime('待定')).toEqual([])
   expect(parseTime('53周 星期日 12')).toEqual([{day:7,period:12,weeks:[53]}])
+})
+
+it('按学期与年级选择批次和学分上限，未知学期只开放自由练习',()=>{
+  const spring=semesterPolicy('2026-2027-2')
+  expect(spring.defaultLimit('示例2601班')).toBe(27.5)
+  expect(spring.defaultLimit('示例2401班')).toBe(26.75)
+  expect(spring.roundsFor('示例2601班').map(r=>r[0])).toEqual(['free','4','5a','math'])
+  expect(spring.roundsFor('示例2401班').map(r=>r[0])).toEqual(['free','2','5b'])
+  expect(spring.roundsFor()).toHaveLength(8)
+  expect(spring.firstRound('未分级')).toBe('free')
+  expect(spring.firstRound('示例2601班')).toBe('4')
+  const next=semesterPolicy('2027-2028-1')
+  expect(next.roundsFor('示例2601班').map(r=>r[0])).toEqual(['free'])
+  expect(next.defaultLimit('示例2601班')).toBe(26.75)
+})
+
+it('容量优先使用参考值，估算至少一席，竞争不增加余量',()=>{
+  const seats=seatModel({reference:{A:5,B:9},estimated:{A:10,C:1}})
+  const course={id:'A',enrolled:6}
+  expect(seats.baseSeats(course)).toBe(0)
+  expect(seats.initial(course,true)).toBe(0)
+  expect(seats.baseSeats({...course,id:'C'})).toBe(1)
+  for(const id of ['B','D']) {
+    const row={...course,id}
+    expect(seats.initial(row,false)).toBe(seats.baseSeats(row))
+    expect(seats.initial(row,true)).toBeGreaterThan(0)
+    expect(seats.initial(row,true)).toBeLessThanOrEqual(Math.min(3,seats.baseSeats(row)))
+  }
+})
+
+it('超级模拟按概率边界切换结果，其他模式不抽样',()=>{
+  expect([0,.15,.32,.46,.60,.76,.85,.93].map(n=>simulate('super',()=>n)))
+    .toEqual(['silent','reject','lost','receipt','contested','slow','late-grid','normal'])
+  expect(simulate('normal',()=>{throw Error()})).toBe('normal')
 })
